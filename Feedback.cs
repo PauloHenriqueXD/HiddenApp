@@ -1,4 +1,4 @@
-namespace HiddenApp;
+﻿namespace HiddenApp;
 
 /// <summary>
 /// Comentários e sugestões. O app nunca envia nada sozinho: só abre, no navegador, um formulário já
@@ -55,6 +55,26 @@ internal static class Feedback
                      $"&windows={Uri.EscapeDataString(WindowsVersion)}" +
                      $"&idioma={Uri.EscapeDataString(Language)}";
         UpdateManager.OpenUrl(url);
+    }
+
+    /// <summary>Página "Macros da comunidade" do site oficial.</summary>
+    public const string CommunityMacrosUrl = "https://paulohenriquexd.github.io/HiddenApp/macros/";
+
+    /// <summary>
+    /// Abre o formulário "Compartilhar uma macro" do GitHub. Se o conteúdo couber no link, ele já vem preenchido;
+    /// senão devolve false e quem chamou copia o conteúdo para a pessoa colar.
+    /// </summary>
+    public static bool OpenMacroShare(string name, string json)
+    {
+        string baseUrl = $"https://github.com/{Repo}/issues/new?template=macro.yml" +
+                         $"&title={Uri.EscapeDataString("[Macro] " + name)}" +
+                         $"&nome={Uri.EscapeDataString(name)}" +
+                         $"&versao={Uri.EscapeDataString(AppVersion)}";
+        string full = baseUrl + $"&macro={Uri.EscapeDataString(json)}";
+        // Links muito longos são recusados pelo GitHub/navegador
+        bool fits = full.Length <= 7000;
+        UpdateManager.OpenUrl(fits ? full : baseUrl);
+        return fits;
     }
 
     /// <summary>Itens do menu "Sugestões" (botão do topo e bandeja). Os textos são traduzidos depois.</summary>

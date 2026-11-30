@@ -556,7 +556,6 @@
  "Adicionar texto": "添加文本",
  "Mais opções": "更多选项",
  "Importar macros...": "导入宏……",
- "Importar macros recebidas (.hiddenmacro) e exportar a macro selecionada ou todas, para compartilhar.": "导入收到的宏（.hiddenmacro），或导出当前宏/全部宏以便分享。",
  "Entre letras (ms)": "字符间隔（毫秒）",
  "Digitar": "输入",
  "Digitar + Enter": "输入 + 回车",
@@ -589,5 +588,13 @@
  "{0} já é o gatilho da macro \"{1}\".": "{0} 已经是宏“{1}”的触发键。",
  "Escolha outra tecla.": "请选择其他按键。",
  "{0} não tem mais tecla de atalho.": "{0} 已不再有快捷键。",
- "{0}: corta e volta a internet de {1}, em qualquer programa.": "{0}：在任何程序中切断和恢复 {1} 的网络。"
+ "{0}: corta e volta a internet de {1}, em qualquer programa.": "{0}：在任何程序中切断和恢复 {1} 的网络。",
+ "Compartilhar na comunidade...": "分享到社区...",
+ "Ver macros da comunidade": "查看社区宏",
+ "Compartilhar a macro \"{0}\" na página da comunidade?": "将宏“{0}”分享到社区页面？",
+ "O navegador vai abrir um formulário do GitHub (precisa de conta, que é gratuita) com a macro preenchida. Nada é enviado sem você clicar em \"Create\" lá.\n\nVai junto: nome, passos (incluindo textos digitados), modo, repetições e o nome do programa (ex.: WYD.exe). Não vai: a pasta do programa, o título da janela e o agendamento.\n\nConfira se nenhum passo de texto tem senha ou dado pessoal. A macro aparece no site depois de revisada.": "浏览器将打开一个已填好宏内容的 GitHub 表单（需要免费账号）。在那里点击“Create”之前不会发送任何内容。\n\n包含：名称、步骤（包括输入的文字）、模式、重复次数和程序名称（例如 WYD.exe）。不包含：程序所在文件夹、窗口标题和定时设置。\n\n请确认文字步骤中没有密码或个人信息。宏经过审核后才会出现在网站上。",
+ "Adicione passos na macro antes de compartilhar.": "请先为宏添加步骤再分享。",
+ "Formulário aberto no navegador com a macro preenchida. Complete o jogo e a descrição e clique em \"Create\".": "已在浏览器中打开填好宏内容的表单。请填写游戏和说明，然后点击“Create”。",
+ "A macro é grande demais para ir no link, então o conteúdo foi copiado. No formulário que abriu, clique no campo \"Conteúdo da macro\" e cole (Ctrl+V).": "宏太大，无法放入链接，因此已复制其内容。请在打开的表单中点击“宏内容”字段并粘贴（Ctrl+V）。",
+ "Importar macros recebidas (.hiddenmacro), exportar a macro selecionada ou todas, e compartilhar ou baixar macros na página da comunidade.": "导入收到的宏（.hiddenmacro），导出所选宏或全部宏，以及在社区页面分享或下载宏。"
 }

@@ -7,7 +7,9 @@ e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
-_Nada ainda._
+### Novidades
+- **Macros da comunidade:** nova página no site (https://paulohenriquexd.github.io/HiddenApp/macros/) com macros compartilhadas por quem usa o programa, com busca, curtidas e botão para baixar o `.hiddenmacro`.
+- **Compartilhar na comunidade:** em Macro → ⋯, abre no navegador o formulário do GitHub já com a macro preenchida (sem a pasta do programa, o título da janela e o agendamento). Também tem um atalho para a página da comunidade.
 
 ## [2.6.0] - 2026-11-30
 

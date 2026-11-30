@@ -373,6 +373,10 @@ public class AutoClickPage : Panel
             { Enabled = _current != null });
             _exportMenu.Items.Add(new ToolStripMenuItem("Exportar todas as macros...", null, (_, _) => ExportMacros(selectedOnly: false))
             { Enabled = _macros.Count > 0 });
+            _exportMenu.Items.Add(new ToolStripSeparator());
+            _exportMenu.Items.Add(new ToolStripMenuItem("Compartilhar na comunidade...", null, (_, _) => ShareMacro())
+            { Enabled = _current != null });
+            _exportMenu.Items.Add(new ToolStripMenuItem("Ver macros da comunidade", null, (_, _) => UpdateManager.OpenUrl(Feedback.CommunityMacrosUrl)));
             L.Apply(_exportMenu.Items);
             _exportMenu.Show(_btnMore, new Point(0, _btnMore.Height));
         };
@@ -710,7 +714,7 @@ public class AutoClickPage : Panel
         _tips.Set(_btnNew, "Nova macro", "Cria uma macro vazia. Depois escolha a janela alvo e adicione os pontos de clique.");
         _tips.Set(_btnDuplicate, "Duplicar macro", "Cria uma cópia da macro selecionada, para fazer variações sem mexer na original.");
         _tips.Set(_btnDelete, "Excluir macro", "Apaga a macro selecionada (pede confirmação).");
-        _tips.Set(_btnMore, "Mais opções", "Importar macros recebidas (.hiddenmacro) e exportar a macro selecionada ou todas, para compartilhar.");
+        _tips.Set(_btnMore, "Mais opções", "Importar macros recebidas (.hiddenmacro), exportar a macro selecionada ou todas, e compartilhar ou baixar macros na página da comunidade.");
         _tips.Set(_btnImport, "Importar macros", "Abre arquivos .hiddenmacro recebidos de outras pessoas e adiciona as macros na sua lista.");
         _tips.Set(_btnExport, "Exportar macros",
             "Salva a macro selecionada (ou todas) num arquivo .hiddenmacro, para compartilhar com outras pessoas.");
@@ -1197,6 +1201,33 @@ public class AutoClickPage : Panel
                 : $"{list.Count} macros exportadas para {Path.GetFileName(dlg.FileName)}.");
         }
         catch (Exception ex) { Msg.Show($"Não foi possível exportar:\n{ex.Message}", "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+    }
+
+    /// <summary>Abre o formulário do GitHub para publicar a macro selecionada na página da comunidade.</summary>
+    void ShareMacro()
+    {
+        if (_current is not Macro m) return;
+        if (m.Steps.Count == 0) { Say("Adicione passos na macro antes de compartilhar."); return; }
+        SaveNow();
+        var r = Msg.Show(
+            L.F("Compartilhar a macro \"{0}\" na página da comunidade?", m.Name) + "\n\n" +
+            L.T("O navegador vai abrir um formulário do GitHub (precisa de conta, que é gratuita) com a macro preenchida. " +
+                "Nada é enviado sem você clicar em \"Create\" lá.\n\n" +
+                "Vai junto: nome, passos (incluindo textos digitados), modo, repetições e o nome do programa (ex.: WYD.exe). " +
+                "Não vai: a pasta do programa, o título da janela e o agendamento.\n\n" +
+                "Confira se nenhum passo de texto tem senha ou dado pessoal. A macro aparece no site depois de revisada."),
+            "HiddenApp", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+        if (r != DialogResult.OK) return;
+        string json = MacroStore.ToShareJson(m);
+        if (Feedback.OpenMacroShare(m.Name, json))
+        {
+            Say("Formulário aberto no navegador com a macro preenchida. Complete o jogo e a descrição e clique em \"Create\".");
+            return;
+        }
+        try { Clipboard.SetText(json); } catch { }
+        Msg.Show("A macro é grande demais para ir no link, então o conteúdo foi copiado. " +
+                 "No formulário que abriu, clique no campo \"Conteúdo da macro\" e cole (Ctrl+V).",
+            "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     void ImportMacros()

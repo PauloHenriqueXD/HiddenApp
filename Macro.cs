@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace HiddenApp;
@@ -204,6 +204,23 @@ internal static class MacroStore
     {
         var file = new MacroFile { Macros = macros.ToList() };
         File.WriteAllText(path, JsonSerializer.Serialize(file, Options));
+    }
+
+    /// <summary>
+    /// Conteúdo de .hiddenmacro (compacto) para compartilhar publicamente: sem caminho completo do programa
+    /// (teria o nome de usuário do Windows), sem título da janela, sem agendamento e sem favorito.
+    /// </summary>
+    public static string ToShareJson(Macro macro)
+    {
+        var copy = JsonSerializer.Deserialize<Macro>(JsonSerializer.Serialize(macro, Options), Options)!;
+        copy.Id = Guid.NewGuid().ToString("N");
+        copy.Favorite = false;
+        copy.ScheduleEnabled = false;
+        copy.ScheduleLastRun = null;
+        copy.TargetExe = copy.TargetExe == null ? null : Path.GetFileName(copy.TargetExe);
+        copy.TargetTitle = null;
+        var compact = new JsonSerializerOptions(Options) { WriteIndented = false };
+        return JsonSerializer.Serialize(new MacroFile { Macros = { copy } }, compact);
     }
 
     /// <summary>Lê um arquivo exportado. As macros recebem um Id novo e valores fora do normal são corrigidos.</summary>

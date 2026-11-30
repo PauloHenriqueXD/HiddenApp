@@ -124,7 +124,41 @@ footer { padding: 40px 0; color: var(--muted); font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; }
 footer .links { display: flex; flex-wrap: wrap; gap: 18px; margin-left: auto; }
 
+/* Macros da comunidade */
+nav a.on { color: var(--text); }
+.page-head { padding: 56px 0 48px; }
+.page-head h1 { font-size: 40px; }
+.steps.how { margin-top: 36px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; }
+.toolbar input, .toolbar select {
+  background: var(--back); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 14px; font: inherit; font-size: 15px;
+}
+.toolbar input { flex: 1 1 280px; }
+.toolbar input:focus, .toolbar select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.toolbar .meta { margin: 0; }
+.macro-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+section.alt .card.macro { background: var(--back); display: flex; flex-direction: column; gap: 12px; }
+.macro-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.macro-head h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.tag {
+  flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--favorite); padding: 3px 10px;
+  border: 1px solid rgba(251, 191, 36, .45); border-radius: 999px;
+}
+.macro-desc {
+  white-space: pre-line; overflow-wrap: anywhere; margin: 0; color: var(--muted); font-size: 15px;
+  display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden;
+}
+.facts { display: flex; flex-wrap: wrap; gap: 6px; }
+.facts span { font-size: 12px; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }
+.macro-foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.who { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.who img { width: 24px; height: 24px; border-radius: 50%; }
+.macro-actions { display: flex; gap: 8px; }
+.btn.small { padding: 8px 14px; font-size: 14px; }
+
 @media (max-width: 900px) {
+  .macro-list { grid-template-columns: 1fr; }
   .hero .wrap, .download { grid-template-columns: 1fr; }
   .grid, .steps { grid-template-columns: 1fr; }
   h1 { font-size: 36px; }

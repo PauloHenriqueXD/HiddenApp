@@ -47,7 +47,7 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 | `HotkeyDialog.cs` | `HotkeyBox` (grava uma tecla) e diálogo para trocar as teclas de iniciar/parar/capturar |
 | `Donation.cs` | Chave Pix de doação; monta o BR Code ("Pix Copia e Cola", com CRC16) e gera o QR (QRCoder); link do GitHub Sponsors |
 | `Feedback.cs` | Botão "Sugestões": abre o Google Forms (`GoogleFormTemplate`) ou uma issue do GitHub já preenchidos com versão/Windows/idioma |
-| `.github/ISSUE_TEMPLATE/` | Formulários de issue `sugestao.yml` e `problema.yml` (ids `versao`, `windows`, `idioma` são preenchidos pela URL) |
+| `.github/ISSUE_TEMPLATE/` | Formulários de issue `sugestao.yml`, `problema.yml` e `macro.yml` (macros da comunidade) (ids `versao`, `windows`, `idioma` são preenchidos pela URL) |
 | `LICENSE`, `PRIVACY.md`, `CODE_SIGNING_POLICY.md` | Licença MIT e políticas exigidas pela SignPath Foundation (assinatura grátis). Mantenha-as verdadeiras: qualquer acesso novo à rede ou mudança no sistema precisa aparecer na política de privacidade e no "Desinstalar" |
 | `docs/` | Site oficial (GitHub Pages): `index.html` (pt-BR), `en/index.html`, `style.css` com as cores do tema escuro. O botão de download aponta para `releases/latest/download/HiddenApp.exe` (sempre a última versão). Recurso novo importante = atualizar o site nos dois idiomas |
 | `.github/FUNDING.yml` | Faz o GitHub mostrar o botão "Sponsor" no repositório |
@@ -208,6 +208,14 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   token ou endereço de envio no `.exe` (qualquer um extrai e usa para spam). O link do Google Forms é um modelo
   com as palavras `VERSAO`, `WINDOWS` e `IDIOMA`; se o formulário mudar, gere um novo link pré-preenchido.
   Os ids dos campos nos modelos de issue precisam bater com os parâmetros da URL em `Feedback.OpenGitHub`.
+- **Macros da comunidade:** o site é estático; as macros são **Issues** do modelo `.github/ISSUE_TEMPLATE/macro.yml`
+  (etiqueta `macro`). A página `docs/macros/` (+ `docs/en/macros/`, script único `docs/macros.js`) lista só as Issues abertas
+  com `macro` **e** `aprovada` (o dono aprova pondo a etiqueta), pela API pública sem login (60 consultas/h; cache de 10 min
+  no `sessionStorage`). O script lê as seções `### Título` do corpo — **mudar os rótulos do formulário quebra a leitura** (ele
+  procura pelo começo: "Nome da macro", "Jogo ou programa", "O que ela faz", "Conteúdo da macro"). Tudo que vem das Issues
+  entra com `textContent`, nunca `innerHTML`. No app, "⋯ → Compartilhar na comunidade" usa `MacroStore.ToShareJson`
+  (tira caminho completo do .exe, título da janela, agendamento e favorito) e `Feedback.OpenMacroShare` (preenche pela URL;
+  se passar de ~7000 caracteres, copia o conteúdo para a pessoa colar).
 - **Desinstalar** (`MainForm.Uninstall`): `UnblockAll` **antes** de `DeleteAllClones`, depois `FirewallManager.RemoveAllRules`
   (PowerShell, apaga sobras `HiddenApp - *`) e a tarefa de inicialização. Os dados em `%AppData%\HiddenApp` só são
   apagados no fim do `Program.Main` (`WipeDataOnExit`), quando nada mais salva. Algo novo que o app crie no sistema

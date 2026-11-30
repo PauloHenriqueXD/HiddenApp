@@ -556,7 +556,6 @@
  "Adicionar texto": "Add text",
  "Mais opções": "More options",
  "Importar macros...": "Import macros...",
- "Importar macros recebidas (.hiddenmacro) e exportar a macro selecionada ou todas, para compartilhar.": "Import macros you received (.hiddenmacro) and export the selected macro or all of them, to share.",
  "Entre letras (ms)": "Between letters (ms)",
  "Digitar": "Type",
  "Digitar + Enter": "Type + Enter",
@@ -589,5 +588,13 @@
  "{0} já é o gatilho da macro \"{1}\".": "{0} is already the trigger of the macro \"{1}\".",
  "Escolha outra tecla.": "Choose another key.",
  "{0} não tem mais tecla de atalho.": "{0} no longer has a shortcut key.",
- "{0}: corta e volta a internet de {1}, em qualquer programa.": "{0}: cuts and restores the internet of {1}, in any program."
+ "{0}: corta e volta a internet de {1}, em qualquer programa.": "{0}: cuts and restores the internet of {1}, in any program.",
+ "Compartilhar na comunidade...": "Share with the community...",
+ "Ver macros da comunidade": "View community macros",
+ "Compartilhar a macro \"{0}\" na página da comunidade?": "Share the macro \"{0}\" on the community page?",
+ "O navegador vai abrir um formulário do GitHub (precisa de conta, que é gratuita) com a macro preenchida. Nada é enviado sem você clicar em \"Create\" lá.\n\nVai junto: nome, passos (incluindo textos digitados), modo, repetições e o nome do programa (ex.: WYD.exe). Não vai: a pasta do programa, o título da janela e o agendamento.\n\nConfira se nenhum passo de texto tem senha ou dado pessoal. A macro aparece no site depois de revisada.": "Your browser will open a GitHub form (a free account is required) with the macro filled in. Nothing is sent until you click \"Create\" there.\n\nIncluded: name, steps (including typed texts), mode, repeats and the program name (e.g. WYD.exe). Not included: the program folder, the window title and the schedule.\n\nMake sure no text step has a password or personal data. The macro appears on the site after review.",
+ "Adicione passos na macro antes de compartilhar.": "Add steps to the macro before sharing it.",
+ "Formulário aberto no navegador com a macro preenchida. Complete o jogo e a descrição e clique em \"Create\".": "Form opened in the browser with the macro filled in. Fill in the game and description and click \"Create\".",
+ "A macro é grande demais para ir no link, então o conteúdo foi copiado. No formulário que abriu, clique no campo \"Conteúdo da macro\" e cole (Ctrl+V).": "The macro is too big to go in the link, so its content was copied. In the form that opened, click the \"Macro content\" field and paste (Ctrl+V).",
+ "Importar macros recebidas (.hiddenmacro), exportar a macro selecionada ou todas, e compartilhar ou baixar macros na página da comunidade.": "Import received macros (.hiddenmacro), export the selected macro or all of them, and share or download macros on the community page."
 }

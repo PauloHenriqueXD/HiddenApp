@@ -1,0 +1,54 @@
+name: 🖱️ Compartilhar uma macro / Share a macro
+description: Envie uma macro para a página "Macros da comunidade" do site / Send a macro to the community page
+title: "[Macro] "
+labels: ["macro"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por compartilhar! Depois de revisada, a macro aparece em **https://paulohenriquexd.github.io/HiddenApp/macros/**.
+        Thanks for sharing! After review, the macro shows up on the community page.
+
+        **Dica / Tip:** no HiddenApp, use **Macro → ⋯ → Compartilhar na comunidade** — o conteúdo já vem preenchido.
+  - type: input
+    id: nome
+    attributes:
+      label: Nome da macro / Macro name
+      placeholder: "Ex.: Coletar recompensa diária"
+    validations:
+      required: true
+  - type: input
+    id: jogo
+    attributes:
+      label: Jogo ou programa / Game or program
+      placeholder: "Ex.: WYD, Bloco de Notas"
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que ela faz / What it does
+      description: Explique como usar (janela, resolução, onde deixar o personagem etc.) / Explain how to use it
+    validations:
+      required: true
+  - type: textarea
+    id: macro
+    attributes:
+      label: Conteúdo da macro (.hiddenmacro) / Macro content
+      description: Cole aqui o conteúdo do arquivo exportado / Paste the exported file content here
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do HiddenApp / HiddenApp version
+  - type: checkboxes
+    id: aceite
+    attributes:
+      label: Confirmação / Confirmation
+      options:
+        - label: A macro não tem dados pessoais (senhas, nomes, mensagens privadas). / The macro has no personal data.
+          required: true
+        - label: Sei que usar macros em jogos pode ir contra os termos do jogo. / I know macros in games may break the game's terms.
+          required: true

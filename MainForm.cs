@@ -386,7 +386,7 @@ public class MainForm : Form
         var btnCopy = RoundButton.IconButton(Theme.Glyph.NewWindow, "Abrir cópia bloqueável", ButtonKind.Secondary);
         var btnAdd = RoundButton.IconButton(Theme.Glyph.Add, "Adicionar favorito", ButtonKind.Success);
         var btnRemove = RoundButton.IconButton(Theme.Glyph.Remove, "Remover dos favoritos", ButtonKind.Danger);
-        var btnKey = RoundButton.IconButton(Theme.Glyph.Keyboard, "Tecla de atalho", ButtonKind.Secondary);
+        var btnKey = RoundButton.IconButton(Theme.Glyph.Keyboard, "Tecla de atalho", ButtonKind.Favorite);
         btnKey.Click += (_, _) => { if (SelectedFavorite is string f) EditFavoriteKey(f); else SetStatus("Selecione um favorito primeiro."); };
         btnCopy.Click += (_, _) => { if (SelectedFavorite is string f) OpenClone(f); else SetStatus("Selecione um favorito primeiro."); };
         btnBlock.Click += (_, _) => { if (SelectedFavorite is string f) BlockPath(f); else SetStatus("Selecione um favorito primeiro."); };

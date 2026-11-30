@@ -173,3 +173,89 @@ public class HotkeyDialog : Form
         Theme.ApplyTitleBar(this);
     }
 }
+
+/// <summary>Janela para escolher a tecla que corta e volta a internet de um programa favorito.</summary>
+public class FavoriteKeyDialog : Form
+{
+    readonly HotkeyBox _box = new();
+
+    /// <summary>Tecla escolhida (Keys.None = sem tecla).</summary>
+    public Keys Key => _box.Keys;
+
+    public FavoriteKeyDialog(string programName, Keys current)
+    {
+        var p = Theme.Current;
+        Text = "Tecla de atalho";
+        Icon = Theme.AppIcon;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = false;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.CenterParent;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Font = new Font("Segoe UI", 9.5f);
+        BackColor = p.Surface;
+        ForeColor = p.Text;
+
+        _box.Keys = current;
+        if (current == Keys.None) _box.Text = "";
+        _box.BackColor = p.Surface2;
+        _box.ForeColor = p.Text;
+        _box.Font = new Font("Segoe UI Semibold", 10.5f);
+        _box.Width = Theme.S(300);
+        _box.Margin = new Padding(0, 0, 0, Theme.S(4));
+
+        var title = new Label { Text = L.F("Tecla de internet: {0}", programName), AutoSize = true, MaximumSize = new Size(Theme.S(440), 0),
+            Font = new Font("Segoe UI Semibold", 13f), ForeColor = p.Text };
+        var intro = new Label
+        {
+            AutoSize = true, MaximumSize = new Size(Theme.S(440), 0), ForeColor = p.Muted, Margin = new Padding(0, Theme.S(4), 0, Theme.S(14)),
+            Text = "Clique na caixa e aperte a tecla desejada. Apertar essa tecla em qualquer programa (até dentro do jogo) " +
+                   "corta a internet deste favorito; apertar de novo devolve.\n\n" +
+                   "Use uma tecla que você não usa para digitar, como F10, ou combine com Ctrl, Alt ou Shift."
+        };
+
+        var clear = new RoundButton("Remover tecla", ButtonKind.Danger) { Margin = new Padding(0) };
+        clear.Click += (_, _) => { _box.Keys = Keys.None; _box.Text = ""; };
+        var ok = new RoundButton("Salvar", ButtonKind.Primary) { DialogResult = DialogResult.OK, Margin = new Padding(Theme.S(8), 0, 0, 0) };
+        var cancel = new RoundButton("Cancelar") { DialogResult = DialogResult.Cancel, Margin = new Padding(Theme.S(8), 0, 0, 0) };
+        CancelButton = cancel;
+        ok.Click += (_, _) =>
+        {
+            Keys code = _box.Keys & Keys.KeyCode;
+            bool plain = (_box.Keys & Keys.Modifiers) == Keys.None;
+            // Letras, números e teclas de digitar sem modificador seriam engolidas em todos os programas
+            if (plain && (code is >= Keys.A and <= Keys.Z or >= Keys.D0 and <= Keys.D9 or Keys.Space or Keys.Return
+                          or Keys.Back or Keys.Delete or >= Keys.Left and <= Keys.Down || code >= Keys.Oem1 && code <= Keys.Oem102))
+            {
+                Msg.Show(this, "Essa tecla é usada para digitar e deixaria de funcionar em todos os programas. " +
+                               "Escolha uma tecla como F10 ou combine com Ctrl, Alt ou Shift.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                DialogResult = DialogResult.None;
+            }
+        };
+
+        var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0) };
+        buttons.Controls.AddRange(new Control[] { ok, cancel });
+        var bottom = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, Theme.S(18), 0, 0) };
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        bottom.Controls.Add(clear);
+        bottom.Controls.Add(buttons);
+
+        var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(Theme.S(22), Theme.S(18), Theme.S(22), Theme.S(18)) };
+        layout.Controls.Add(title);
+        layout.Controls.Add(intro);
+        layout.Controls.Add(_box);
+        layout.Controls.Add(bottom);
+        Controls.Add(layout);
+        L.Apply(this);
+        Shown += (_, _) => _box.Focus();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        Theme.ApplyTitleBar(this);
+    }
+}

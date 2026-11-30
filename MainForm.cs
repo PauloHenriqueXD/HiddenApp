@@ -1,4 +1,4 @@
-namespace HiddenApp;
+﻿namespace HiddenApp;
 
 public class MainForm : Form
 {
@@ -69,6 +69,10 @@ public class MainForm : Form
     readonly TabButton _tabClicker = new("Macro");
     AutoClickPage _autoClick = null!;
     const int HotkeyIdStart = 1, HotkeyIdStop = 2, HotkeyIdCapture = 3;
+    /// <summary>Teclas de internet dos favoritos: ids a partir daqui (o limite do Windows para apps é 0xBFFF).</summary>
+    const int FirstFavoriteHotkeyId = 40000;
+    /// <summary>Favorito de cada tecla registrada (índice + FirstFavoriteHotkeyId = id).</summary>
+    readonly List<string> _favoriteHotkeyPaths = new();
 
     readonly NotifyIcon _tray = new();
     readonly ContextMenuStrip _trayMenu = new();
@@ -382,6 +386,8 @@ public class MainForm : Form
         var btnCopy = RoundButton.IconButton(Theme.Glyph.NewWindow, "Abrir cópia bloqueável", ButtonKind.Secondary);
         var btnAdd = RoundButton.IconButton(Theme.Glyph.Add, "Adicionar favorito", ButtonKind.Success);
         var btnRemove = RoundButton.IconButton(Theme.Glyph.Remove, "Remover dos favoritos", ButtonKind.Danger);
+        var btnKey = RoundButton.IconButton(Theme.Glyph.Keyboard, "Tecla de atalho", ButtonKind.Secondary);
+        btnKey.Click += (_, _) => { if (SelectedFavorite is string f) EditFavoriteKey(f); else SetStatus("Selecione um favorito primeiro."); };
         btnCopy.Click += (_, _) => { if (SelectedFavorite is string f) OpenClone(f); else SetStatus("Selecione um favorito primeiro."); };
         btnBlock.Click += (_, _) => { if (SelectedFavorite is string f) BlockPath(f); else SetStatus("Selecione um favorito primeiro."); };
         btnUnblock.Click += (_, _) => { if (SelectedFavorite is string f) UnblockPath(f); else SetStatus("Selecione um favorito primeiro."); };
@@ -399,9 +405,12 @@ public class MainForm : Form
             "Escolhe um programa (.exe) do computador para colocar nos favoritos.\n\n" +
             "Dica: também dá para clicar na estrela ao lado de uma janela da lista.");
         _tips.Set(btnRemove, "Remover dos favoritos", "Tira o programa dos favoritos. O bloqueio dele não muda.");
+        _tips.Set(btnKey, "Tecla de atalho",
+            "Escolhe uma tecla que corta e volta a internet do favorito selecionado. " +
+            "Funciona em qualquer programa, até dentro do jogo e com o HiddenApp escondido perto do relógio.");
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 4) };
-        toolbar.Controls.AddRange(new Control[] { btnBlock, btnUnblock, btnOpen, btnCopy, btnAdd, btnRemove });
+        toolbar.Controls.AddRange(new Control[] { btnBlock, btnUnblock, btnOpen, btnCopy, btnKey, btnAdd, btnRemove });
 
         var menu = new ContextMenuStrip();
         menu.Opening += (_, e) =>
@@ -414,6 +423,7 @@ public class MainForm : Form
             menu.Items.Add(new ToolStripMenuItem("Abrir programa", null, (_, _) => LaunchProgram(path)));
             if (!CloneManager.IsClone(path))
                 menu.Items.Add(new ToolStripMenuItem("Abrir cópia bloqueável...", null, (_, _) => OpenClone(path)));
+            menu.Items.Add(new ToolStripMenuItem("Tecla de atalho...", null, (_, _) => EditFavoriteKey(path)));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Remover dos favoritos", null, (_, _) => RemoveFavorite(path)));
             L.Apply(menu.Items);
@@ -509,6 +519,7 @@ public class MainForm : Form
         // Gatilhos das macros também são teclas globais, registradas no handle desta janela
         _autoClick.RegisterTrigger = (id, keys) => RegisterOne(id, keys);
         _autoClick.UnregisterTrigger = id => { if (IsHandleCreated) Native.UnregisterHotKey(Handle, id); };
+        _autoClick.FavoriteKeyOwner = keys => FavoriteWithKey(keys) is string f ? DisplayName(f) : null;
     }
 
     void SelectTab(int index)
@@ -550,11 +561,101 @@ public class MainForm : Form
         else if (!RegisterOne(HotkeyIdStop, stop)) failed.Add($"{HotkeyBox.Describe(stop)} (parar)");
         if (!RegisterOne(HotkeyIdCapture, capture)) failed.Add($"{HotkeyBox.Describe(capture)} (capturar ponto)");
         _autoClick.SetHotkeyLabels(HotkeyBox.Describe(start), HotkeyBox.Describe(stop), HotkeyBox.Describe(capture));
+        RegisterFavoriteHotkeys(showErrors);
 
         if (failed.Count == 0) return;
         string msg = $"Estas teclas já estão sendo usadas por outro programa e não funcionarão como atalho: {string.Join(", ", failed)}. Troque em Macro → Teclas de atalho.";
         if (showErrors) Msg.Show(msg, "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         else SetStatus(msg);
+    }
+
+    /// <summary>Registra as teclas que cortam/voltam a internet dos favoritos. Devolve false se alguma falhou.</summary>
+    bool RegisterFavoriteHotkeys(bool showErrors)
+    {
+        UnregisterFavoriteHotkeys();
+        var failed = new List<string>();
+        foreach (var path in _settings.Favorites)
+        {
+            if (!_settings.FavoriteHotkeys.TryGetValue(path, out int k) || k == 0) continue;
+            int id = FirstFavoriteHotkeyId + _favoriteHotkeyPaths.Count;
+            _favoriteHotkeyPaths.Add(path);
+            if (!RegisterOne(id, (Keys)k)) failed.Add($"{HotkeyBox.Describe((Keys)k)} ({DisplayName(path)})");
+        }
+        if (failed.Count == 0) return true;
+        string msg = L.F("Estas teclas de internet já estão sendo usadas por outro programa e não funcionarão: {0}. Troque em Favoritos → Tecla de atalho.",
+            string.Join(", ", failed));
+        if (showErrors) Msg.Show(msg, "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        else SetStatus(msg);
+        return false;
+    }
+
+    void UnregisterFavoriteHotkeys()
+    {
+        if (IsHandleCreated)
+            for (int i = 0; i < _favoriteHotkeyPaths.Count; i++) Native.UnregisterHotKey(Handle, FirstFavoriteHotkeyId + i);
+        _favoriteHotkeyPaths.Clear();
+    }
+
+    /// <summary>Favorito que usa esta tecla para cortar/voltar a internet, ou null.</summary>
+    string? FavoriteWithKey(Keys keys, string? except = null) =>
+        keys == Keys.None ? null :
+        _settings.Favorites.FirstOrDefault(f => !f.Equals(except, StringComparison.OrdinalIgnoreCase)
+            && _settings.FavoriteHotkeys.TryGetValue(f, out int k) && k == (int)keys);
+
+    Keys FavoriteKey(string path) => _settings.FavoriteHotkeys.TryGetValue(path, out int k) ? (Keys)k : Keys.None;
+
+    void EditFavoriteKey(string path)
+    {
+        using var dlg = new FavoriteKeyDialog(DisplayName(path), FavoriteKey(path));
+        // Solta as teclas globais enquanto grava (senão apertar a tecla atual dispararia o atalho)
+        UnregisterHotkeys();
+        _autoClick.SetTriggersSuspended(true);
+        var result = dlg.ShowDialog(this);
+        _autoClick.SetTriggersSuspended(false);
+        Keys key = dlg.Key;
+        string? problem = null;
+        if (result == DialogResult.OK && key != Keys.None)
+        {
+            if ((int)key == _settings.HotkeyStart || (int)key == _settings.HotkeyStop || (int)key == _settings.HotkeyCapture)
+                problem = L.F("{0} já é uma tecla de atalho das macros.", HotkeyBox.Describe(key));
+            else if (FavoriteWithKey(key, except: path) is string other)
+                problem = L.F("{0} já corta a internet de {1}.", HotkeyBox.Describe(key), DisplayName(other));
+            else if (_autoClick.UsesTriggerKey(key) is string macro)
+                problem = L.F("{0} já é o gatilho da macro \"{1}\".", HotkeyBox.Describe(key), macro);
+        }
+        if (problem != null)
+        {
+            RegisterHotkeys(showErrors: false);
+            Msg.Show(problem + " " + L.T("Escolha outra tecla."), "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (result == DialogResult.OK)
+        {
+            if (key == Keys.None) _settings.FavoriteHotkeys.Remove(path);
+            else _settings.FavoriteHotkeys[path] = (int)key;
+            _settings.Save();
+        }
+        RegisterHotkeys(showErrors: true);
+        if (result != DialogResult.OK) return;
+        _favoritesList.Invalidate();
+        SetStatus(key == Keys.None
+            ? L.F("{0} não tem mais tecla de atalho.", DisplayName(path))
+            : L.F("{0}: corta e volta a internet de {1}, em qualquer programa.", HotkeyBox.Describe(key), DisplayName(path)));
+    }
+
+    /// <summary>Tecla de internet de um favorito apertada: alterna o bloqueio e avisa.</summary>
+    void OnFavoriteHotkey(int id)
+    {
+        int i = id - FirstFavoriteHotkeyId;
+        if (i < 0 || i >= _favoriteHotkeyPaths.Count) return;
+        string path = _favoriteHotkeyPaths[i];
+        bool wasBlocked = FirewallManager.IsBlocked(path);
+        if (wasBlocked) UnblockPath(path); else BlockPath(path);
+        bool nowBlocked = FirewallManager.IsBlocked(path);
+        if (nowBlocked == wasBlocked) return; // falhou (o erro já foi mostrado)
+        System.Media.SystemSounds.Asterisk.Play();
+        if (!Visible || WindowState == FormWindowState.Minimized || !ContainsFocus)
+            ShowBalloon(nowBlocked ? "Internet bloqueada" : "Internet liberada", DisplayName(path));
     }
 
     void UnregisterHotkeys()
@@ -563,6 +664,7 @@ public class MainForm : Form
         Native.UnregisterHotKey(Handle, HotkeyIdStart);
         Native.UnregisterHotKey(Handle, HotkeyIdStop);
         Native.UnregisterHotKey(Handle, HotkeyIdCapture);
+        UnregisterFavoriteHotkeys();
     }
 
     void EditHotkeys()
@@ -591,6 +693,7 @@ public class MainForm : Form
                     if (_settings.HotkeyStart == _settings.HotkeyStop && _autoClick.IsRunning) _autoClick.StopRunning();
                     else _autoClick.StartSelected();
                     break;
+                case >= FirstFavoriteHotkeyId: OnFavoriteHotkey((int)m.WParam); break;
                 case >= AutoClickPage.FirstTriggerId: _autoClick.OnTrigger((int)m.WParam); break;
                 case HotkeyIdStop: _autoClick.StopRunning(); break;
                 case HotkeyIdCapture: _autoClick.CaptureFromCursor(); break;
@@ -682,6 +785,7 @@ public class MainForm : Form
                 bool favBlocked = FirewallManager.IsBlocked(path);
                 string favName = DisplayName(path);
                 var item = new ToolStripMenuItem(favName) { Checked = favBlocked, ToolTipText = favBlocked ? "Sem internet" : "Com internet" };
+                if (FavoriteKey(path) is var fk && fk != Keys.None) item.Text = $"{favName}   [{HotkeyBox.Describe(fk)}]";
                 item.DropDownItems.Add(new ToolStripMenuItem(favBlocked ? "Liberar internet" : "Bloquear internet", null, (_, _) =>
                 {
                     if (favBlocked) UnblockPath(path); else BlockPath(path);
@@ -1252,11 +1356,16 @@ public class MainForm : Form
         int line1 = BoldFont.Height + Theme.S(4);
         int top = e.Bounds.Top + (e.Bounds.Height - line1 - SmallFont.Height) / 2;
         var firstLine = new Rectangle(e.Bounds.Left, top, e.Bounds.Width, line1);
-        int nameMax = e.Bounds.Width - (textX - e.Bounds.Left) - pillW - Theme.S(16);
+        // Favorito com tecla de internet: mostra a tecla numa segunda etiqueta
+        Keys favKey = list == _favoritesList ? FavoriteKey(path) : Keys.None;
+        string keyPill = favKey != Keys.None ? HotkeyBox.Describe(favKey) : "";
+        int keyW = keyPill.Length > 0 ? TextRenderer.MeasureText(keyPill, PillFont).Width + Theme.S(16) : 0;
+        int nameMax = e.Bounds.Width - (textX - e.Bounds.Left) - pillW - keyW - Theme.S(16);
         int nameW = Math.Min(TextRenderer.MeasureText(name, BoldFont).Width, Math.Max(Theme.S(60), nameMax));
         TextRenderer.DrawText(g, name, BoldFont, new Rectangle(textX, top, nameW, line1), p.Text,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         DrawPill(g, pill, pillColor, bg, textX + nameW + Theme.S(6), firstLine);
+        if (keyPill.Length > 0) DrawPill(g, keyPill, p.Accent, bg, textX + nameW + Theme.S(12) + pillW, firstLine);
 
         TextRenderer.DrawText(g, path, SmallFont,
             new Rectangle(textX, top + line1, e.Bounds.Width - Theme.S(50), SmallFont.Height), p.Muted,
@@ -1363,7 +1472,9 @@ public class MainForm : Form
     void RemoveFavorite(string path)
     {
         _settings.Favorites.RemoveAll(f => f.Equals(path, StringComparison.OrdinalIgnoreCase));
+        bool hadKey = _settings.FavoriteHotkeys.Remove(path);
         _settings.Save();
+        if (hadKey) RegisterFavoriteHotkeys(showErrors: false);
         RefreshAll();
         SetStatus($"{DisplayName(path)} saiu dos favoritos.");
     }

@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace HiddenApp;
 
@@ -22,6 +22,8 @@ internal class AppSettings
 
     /// <summary>Programas favoritos (caminho completo do .exe, inclusive de cópias).</summary>
     public List<string> Favorites { get; set; } = new();
+    /// <summary>Tecla global de cada favorito (caminho → valor de Keys) que corta e volta a internet dele.</summary>
+    public Dictionary<string, int> FavoriteHotkeys { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     // ---------- Atualizações ----------
     /// <summary>Receber versões beta (pré-lançamento) além das versões estáveis.</summary>
@@ -38,7 +40,14 @@ internal class AppSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+            {
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new();
+                // O JSON cria o dicionário diferenciando maiúsculas; caminhos do Windows não diferenciam
+                var keys = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (path, key) in s.FavoriteHotkeys ?? new()) keys[path] = key;
+                s.FavoriteHotkeys = keys;
+                return s;
+            }
         }
         catch { }
         return new();

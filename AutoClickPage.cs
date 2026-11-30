@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 
 namespace HiddenApp;
 
@@ -42,11 +42,14 @@ public class AutoClickPage : Panel
     public Func<int, Keys, bool>? RegisterTrigger { get; set; }
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Action<int>? UnregisterTrigger { get; set; }
+    /// <summary>Nome do favorito (aba Internet) que usa esta tecla para cortar/voltar a internet, ou null.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public Func<Keys, string?>? FavoriteKeyOwner { get; set; }
 
     /// <summary>Macros rodando agora. Várias em segundo plano ao mesmo tempo; no modo real, só uma.</summary>
     readonly List<RunState> _running = new();
     readonly System.Windows.Forms.Timer _saveTimer = new() { Interval = 600 };
-    readonly System.Windows.Forms.Timer _scheduleTimer = new() { Interval = 10_000 };
+    readonly System.Windows.Forms.Timer _scheduleTimer = new() { Interval = 1_000 };
 
     Macro? _current;
     IntPtr _targetHandle;
@@ -93,6 +96,7 @@ public class AutoClickPage : Panel
     readonly CheckBox _schedOn = new() { AutoSize = true, Margin = new Padding(0, Theme.S(5), Theme.S(4), 0) };
     readonly NumericUpDown _schedHour = NewNum(0, 23, 14);
     readonly NumericUpDown _schedMin = NewNum(0, 59, 0);
+    readonly NumericUpDown _schedSec = NewNum(0, 59, 0);
     readonly ComboBox _schedRepeat = NewCombo("Todo dia", "Só uma vez");
     readonly CheckBox _trigOn = new() { AutoSize = true, Margin = new Padding(0, Theme.S(5), Theme.S(4), 0) };
     readonly HotkeyBox _trigKey = new() { Dock = DockStyle.None, PlaceholderText = "Tecla ou botão", AllowMouseButtons = true,
@@ -399,8 +403,10 @@ public class AutoClickPage : Panel
         var colon = new Label { Text = ":", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(Theme.S(1), 0, Theme.S(1), 0) };
         _schedOn.Anchor = AnchorStyles.Left;
         _schedOn.Margin = new Padding(0, 0, Theme.S(3), 0);
-        _schedRepeat.Margin = new Padding(Theme.S(5), 0, 0, 0);
-        AddField(_settingsForm, "Iniciar às", Line((_schedOn, 0), (_schedHour, 22), (colon, 0), (_schedMin, 22), (_schedRepeat, 56)));
+        var colon2 = new Label { Text = ":", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(Theme.S(1), 0, Theme.S(1), 0) };
+        AddField(_settingsForm, "Iniciar às", Line((_schedOn, 0), (_schedHour, 33), (colon, 0), (_schedMin, 33), (colon2, 0), (_schedSec, 33)));
+        _schedRepeat.Margin = new Padding(0);
+        AddField(_settingsForm, "Frequência", _schedRepeat);
         _trigOn.Anchor = AnchorStyles.Left;
         _trigOn.Margin = new Padding(0, 0, Theme.S(3), 0);
         _btnTrigMouse.Anchor = AnchorStyles.Left;
@@ -431,15 +437,15 @@ public class AutoClickPage : Panel
         _schedOn.CheckedChanged += (_, _) => { UpdateScheduleFields(); ScheduleChanged(); };
         _schedHour.ValueChanged += (_, _) => ScheduleChanged();
         _schedMin.ValueChanged += (_, _) => ScheduleChanged();
+        _schedSec.ValueChanged += (_, _) => ScheduleChanged();
         _schedRepeat.SelectedIndexChanged += (_, _) => ScheduleChanged();
         _trigOn.CheckedChanged += (_, _) => { UpdateTriggerFields(); Change(m => m.TriggerEnabled = _trigOn.Checked); _macroList.Invalidate(); };
         _trigMode.SelectedIndexChanged += (_, _) => Change(m => m.TriggerMode = _trigMode.SelectedIndex == 1 ? TriggerMode.UmaVolta : TriggerMode.RodarAteParar);
         _trigKey.TextChanged += (_, _) =>
         {
             if (_loading || _current == null || _trigKey.Keys == Keys.None) return;
-            if (HotkeyName(_trigKey.Keys) is string action)
+            if (RejectAppKey(_trigKey.Keys))
             {
-                Say($"{HotkeyBox.Describe(_trigKey.Keys)} é a tecla de {action} das macros. Escolha outra tecla ou troque o atalho em \"Teclas de atalho\".");
                 _loading = true;
                 _trigKey.Keys = (Keys)_current.TriggerKey;
                 if (_current.TriggerKey == 0) _trigKey.Text = "";
@@ -541,9 +547,8 @@ public class AutoClickPage : Panel
         {
             if (_loading || SelectedStep is not MacroStep s || _keyBox.Keys == Keys.None) return;
             // As teclas de atalho do HiddenApp não podem ser passos: ao rodar, a macro se iniciaria/pararia sozinha
-            if (HotkeyName(_keyBox.Keys) is string action)
+            if (RejectAppKey(_keyBox.Keys))
             {
-                Say($"{HotkeyBox.Describe(_keyBox.Keys)} é a tecla de {action} das macros. Escolha outra tecla ou troque o atalho em \"Teclas de atalho\".");
                 _loading = true;
                 _keyBox.Keys = (Keys)s.Key;
                 if (s.Key == 0) _keyBox.Text = "";
@@ -697,6 +702,7 @@ public class AutoClickPage : Panel
             "Uma volta por toque: cada toque roda a sequência de passos uma vez e volta a aguardar.");
         _tips.Set(_schedHour, "Hora", "Hora em que a macro inicia sozinha (0 a 23).");
         _tips.Set(_schedMin, "Minuto", "Minuto em que a macro inicia sozinha (0 a 59).");
+        _tips.Set(_schedSec, "Segundo", "Segundo em que a macro inicia sozinha (0 a 59).");
         _tips.Set(_button, "Botão", "Qual botão do mouse é usado neste passo: esquerdo, direito ou do meio (rodinha).");
         _tips.Set(_action, "Ação",
             "Clique: aperta e solta.\nClique duplo: dois cliques rápidos.\nSegurar: mantém apertado pelo tempo do campo \"Segurar\".\n" +
@@ -883,6 +889,7 @@ public class AutoClickPage : Panel
             _schedOn.Checked = m?.ScheduleEnabled ?? false;
             _schedHour.Value = at.Hours;
             _schedMin.Value = at.Minutes;
+            _schedSec.Value = at.Seconds;
             _schedRepeat.SelectedIndex = m?.ScheduleRepeat == ScheduleRepeat.UmaVez ? 1 : 0;
             UpdateScheduleFields();
             _trigOn.Checked = m?.TriggerEnabled ?? false;
@@ -1009,6 +1016,22 @@ public class AutoClickPage : Panel
         (int)k == _settings.HotkeyStop ? L.T("parar") :
         (int)k == _settings.HotkeyCapture ? L.T("capturar ponto") : null;
 
+    /// <summary>Recusa (com aviso) teclas que já são atalhos do HiddenApp: das macros ou de internet de um favorito.</summary>
+    bool RejectAppKey(Keys k)
+    {
+        if (HotkeyName(k) is string action)
+        {
+            Say($"{HotkeyBox.Describe(k)} é a tecla de {action} das macros. Escolha outra tecla ou troque o atalho em \"Teclas de atalho\".");
+            return true;
+        }
+        if (FavoriteKeyOwner?.Invoke(k) is string fav)
+        {
+            Say(L.F("{0} é a tecla que corta e volta a internet de {1} (aba Internet). Escolha outra tecla.", HotkeyBox.Describe(k), fav));
+            return true;
+        }
+        return false;
+    }
+
     bool SelectedIsKey => SelectedStep?.Kind == StepKind.Tecla;
 
     ClickAction ActionFromIndex(int index) => SelectedIsKey
@@ -1077,14 +1100,14 @@ public class AutoClickPage : Panel
         _trigMode.Enabled = _trigOn.Checked && !main;
     }
 
-    void UpdateScheduleFields() => _schedHour.Enabled = _schedMin.Enabled = _schedRepeat.Enabled = _schedOn.Checked;
+    void UpdateScheduleFields() => _schedHour.Enabled = _schedMin.Enabled = _schedSec.Enabled = _schedRepeat.Enabled = _schedOn.Checked;
 
     void ScheduleChanged()
     {
         if (_loading || _current == null) return;
         var m = _current;
         m.ScheduleEnabled = _schedOn.Checked;
-        m.ScheduleTime = $"{(int)_schedHour.Value:00}:{(int)_schedMin.Value:00}";
+        m.ScheduleTime = $"{(int)_schedHour.Value:00}:{(int)_schedMin.Value:00}:{(int)_schedSec.Value:00}";
         m.ScheduleRepeat = _schedRepeat.SelectedIndex == 1 ? ScheduleRepeat.UmaVez : ScheduleRepeat.TodoDia;
         // Se o horário de hoje já passou, a próxima vez é amanhã (não dispara na hora só por ter ligado)
         m.ScheduleLastRun = DateTime.Now.TimeOfDay >= m.ScheduleAt ? DateTime.Today : null;
@@ -1095,7 +1118,7 @@ public class AutoClickPage : Panel
             : L.T("Agendamento desligado."));
     }
 
-    /// <summary>Confere as macros agendadas (a cada 10 s). Só dispara até 2 minutos depois do horário.</summary>
+    /// <summary>Confere as macros agendadas (a cada 1 s). Só dispara até 2 minutos depois do horário.</summary>
     void CheckSchedules()
     {
         var now = DateTime.Now;
@@ -1566,7 +1589,11 @@ public class AutoClickPage : Panel
     }
 
     /// <summary>Solta/registra de novo as teclas de gatilho (enquanto uma tecla está sendo gravada).</summary>
-    void SetTriggersSuspended(bool suspend)
+    /// <summary>Nome da macro que usa esta tecla como gatilho, ou null.</summary>
+    public string? UsesTriggerKey(Keys key) =>
+        _macros.FirstOrDefault(m => m.TriggerEnabled && m.TriggerKey == (int)key)?.Name;
+
+    public void SetTriggersSuspended(bool suspend)
     {
         if (_triggersSuspended == suspend) return;
         _triggersSuspended = suspend;

@@ -151,7 +151,7 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   com **scan code** (jogos leem o código físico); modificadores são soltos no `finally`. Segundo plano manda
   `WM_KEYDOWN/UP` (ou `WM_SYSKEY*` com Alt) para o controle com foco (`Native.FocusedChild`). As teclas de atalho globais
   (F7/F8/F9) não chegam na caixa de tecla, porque o `RegisterHotKey` as consome.
-- **Agendamento:** `AutoClickPage.CheckSchedules` roda a cada 10 s e só dispara até 2 min depois do horário (PC desligado
+- **Agendamento:** horário com segundos (`ScheduleTime` = `HH:mm:ss`; macros antigas com `HH:mm` continuam valendo). `AutoClickPage.CheckSchedules` roda a cada 1 s e só dispara até 2 min depois do horário (PC desligado
   ou app fechado no horário = não roda atrasado). `ScheduleLastRun` evita rodar duas vezes no dia; ao mudar o horário, se o
   de hoje já passou, a próxima vez é amanhã. Agendamento nunca vem ligado em macros importadas.
 - **Várias macros ao mesmo tempo:** cada execução é um `ClickRunner` próprio em `AutoClickPage._running` (`RunState`).
@@ -171,6 +171,12 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   não disparam o gatilho. **Esquerdo/direito** (`IsMainMouseButton`): só em "Uma volta por toque", avisam ao **soltar** (senão
   a macro real arrastaria), **nunca** são engolidos e só contam dentro da janela alvo (`RunState.TargetWindow`, guardada ao
   armar — o gancho não pode procurar janelas); cliques durante uma volta são ignorados.
+- **Tecla de internet dos favoritos** (`AppSettings.FavoriteHotkeys`, caminho → `Keys`): tecla global (`RegisterHotKey`, ids a partir de
+  `MainForm.FirstFavoriteHotkeyId` = 40000, tratados no `WndProc` **antes** do caso dos gatilhos) que alterna bloquear/liberar.
+  É registrada/solta junto com as teclas das macros (`RegisterHotkeys`/`UnregisterHotkeys`, então também fica solta enquanto se grava
+  uma tecla). Não pode repetir atalho das macros, gatilho de macro nem tecla de outro favorito; teclas de digitar sem modificador são
+  recusadas (seriam engolidas em todos os programas). Passos e gatilhos de macro recusam teclas de favoritos (`FavoriteKeyOwner`).
+  Remover o favorito remove a tecla.
 - **Iniciar e parar com a mesma tecla:** só uma tecla global é registrada (id de iniciar); no `WndProc`, se algo estiver
   rodando ou armado, ela para tudo.
 - **Favoritas e ordem:** a ordem de `_macros` (e do `macros.json`) é a ordem do usuário; a lista mostra `Ordered()`
@@ -217,7 +223,7 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 | Preferências (tema, aviso da bandeja) | `%AppData%\HiddenApp\settings.json` |
 | Regras de firewall | Nome `HiddenApp - <caminho do exe>`, uma de entrada e uma de saída |
 | Cópias | `X:\HiddenAppClones\<Programa>_<hash8>[_N]\` (+ `_HiddenApp.json` com nome e argumentos) |
-| Favoritos | `%AppData%\HiddenApp\settings.json` (`Favorites`) |
+| Favoritos | `%AppData%\HiddenApp\settings.json` (`Favorites`, teclas em `FavoriteHotkeys`) |
 | Macros | `%AppData%\HiddenApp\macros.json` |
 | Teclas de atalho, aba e última macro | `%AppData%\HiddenApp\settings.json` (`HotkeyStart/Stop/Capture`, `LastTab`, `LastMacroId`) |
 | Idioma | `%AppData%\HiddenApp\settings.json` (`Language`: `auto`, `pt-BR`, `en`, `zh-CN`) |

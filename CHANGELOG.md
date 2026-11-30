@@ -7,7 +7,9 @@ e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
-_Nada ainda._
+### Novidades
+- **Tecla de atalho nos favoritos:** cada programa favorito pode ter uma tecla que corta e volta a internet dele, em qualquer programa (até dentro do jogo e com o HiddenApp na bandeja). A tecla aparece na lista de favoritos e no menu da bandeja.
+- **Agendamento com segundos:** o horário de início das macros agora tem hora, minuto e segundo. A frequência (todo dia / só uma vez) ganhou uma linha própria.
 
 ## [2.5.0] - 2026-11-13
 

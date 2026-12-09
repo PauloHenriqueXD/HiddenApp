@@ -744,5 +744,6 @@
  "{0} — aberto agora ({1})": "{0} — 当前已打开（{1}）",
  "Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy (jogos normalmente não aceitam e continuam na sua internet normal).\n\nO HiddenApp abre o programa e confere em alguns segundos se ele obedeceu. Continuar?": "该程序不是已知的浏览器。只有在它支持代理时才会通过路由连接（游戏通常不支持，会继续使用你的正常网络）。\n\nHiddenApp 会打开该程序，并在几秒内检查它是否遵循。继续吗？",
  "{0} já está aberto. Para ele sair pela rota, o HiddenApp precisa fechá-lo e abrir de novo.\n\nSalve o que estiver fazendo nele antes. Fechar e reabrir agora?": "{0} 已经打开。要通过路由连接，HiddenApp 需要将其关闭并重新打开。\n\n请先保存你在其中的工作。现在关闭并重新打开吗？",
- "Abrindo {0} pela rota \"{1}\"...": "正在通过路由“{1}”打开 {0}..."
+ "Abrindo {0} pela rota \"{1}\"...": "正在通过路由“{1}”打开 {0}...",
+ "O atualizador do Discord não funciona por proxy e travaria em \"Update failed\". Enquanto o Discord estiver aberto pela rota, o HiddenApp pausa as atualizações automáticas dele (opção do próprio Discord) e devolve como estava quando ele fechar.\n\nChamadas de voz podem continuar saindo pela sua internet normal. Continuar?": "Discord 的更新程序无法通过代理工作，会卡在“Update failed”。在 Discord 通过路由打开期间，HiddenApp 会暂停它的自动更新（Discord 自带的选项），并在它关闭时恢复原状。\n\n语音通话可能仍然通过你的正常网络。继续吗？"
 }

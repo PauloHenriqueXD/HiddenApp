@@ -249,6 +249,10 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   (Discord, Slack...) quebram como cópia ("Cannot find module discord_desktop_core": procuram os módulos na pasta original) e quase
   todos só aceitam uma instância. Esses ficam em `RouteManager.Direct` (.exe → rota, só nesta sessão), contam no `StopUnused`
   enquanto abertos e o `BlockPath` também desliga a rota deles (`DirectRouteOf`).
+  **Discord:** o atualizador dele não funciona por proxy ("Update failed — retrying", erro SSL conhecido). `LaunchDirect` liga
+  `SKIP_HOST_UPDATE`/`SKIP_MODULE_UPDATE` no `%AppData%\discord\settings.json` (opções do próprio Discord) e guarda os valores originais
+  em `%AppData%\HiddenApp\discord-restore.json`; `StopUnused` devolve quando o Discord fecha, `Init` devolve se ficou pendente e o
+  "Desinstalar" também. Não usar ferramentas de injeção de DLL (Drover etc.): antivírus/anti-cheat marcam.
   "Conseguir um .conf grátis" abre `account.protonvpn.com/downloads` e vigia `%UserProfile%\Downloads` (*.conf, 15 min) para oferecer importar.
   Arrastar e soltar não funciona (o app é administrador e o Windows bloqueia arrastar do Explorer para ele).
   **Layout:** labels longas da aba usam `AutoSize` + `Anchor` Left|Right dentro de `TableLayoutPanel` com coluna `Percent 100` (`Column()`);
@@ -279,7 +283,7 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 | Teclas de atalho, aba e última macro | `%AppData%\HiddenApp\settings.json` (`HotkeyStart/Stop/Capture`, `LastTab`, `LastMacroId`) |
 | Idioma | `%AppData%\HiddenApp\settings.json` (`Language`: `auto`, `pt-BR`, `en`, `zh-CN`) |
 | Inicialização | Tarefa agendada `HiddenApp` (argumento `--tray`) |
-| Rotas | `settings.json` (`Routes`); `.conf` do usuário em `%AppData%\HiddenApp\routes\<id>.conf`; wireproxy em `%AppData%\HiddenApp\bin` |
+| Rotas | `settings.json` (`Routes`); `.conf` do usuário em `%AppData%\HiddenApp\routes\<id>.conf`; wireproxy em `%AppData%\HiddenApp\bin`; `discord-restore.json` (só enquanto um Discord aberto pela rota não fechou) |
 
 ## Checklist de teste manual
 

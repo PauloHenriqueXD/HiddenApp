@@ -28,6 +28,9 @@ nem contas.
   escolheu; o provedor da VPN vê o seu endereço IP e o tráfego dessa cópia segue a política de privacidade dele.
   "Testar país" consulta `www.cloudflare.com/cdn-cgi/trace` pela rota, só quando você clica. Nada é instalado no
   Windows para isso (sem placa de rede virtual e sem mudar as rotas do sistema).
+- **Discord pela rota:** enquanto o Discord estiver aberto pela rota, o HiddenApp liga duas opções do próprio Discord
+  (`SKIP_HOST_UPDATE` e `SKIP_MODULE_UPDATE` em `%AppData%\discord\settings.json`) para ele não travar tentando se
+  atualizar pelo proxy, e devolve os valores anteriores quando ele fecha (ou no "Desinstalar").
 - **Diagnóstico:** "Medir ping" e "Ver caminho" mandam pacotes de ping (ICMP) só para o endereço que você escolher,
   enquanto a medição estiver ligada. A lista de programas vem das conexões abertas do próprio Windows; nada é enviado.
 - **O que o programa muda no Windows:** regras do Firewall do Windows (nome `HiddenApp - ...`), a pasta

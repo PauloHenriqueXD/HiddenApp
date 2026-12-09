@@ -525,6 +525,14 @@ internal class RoutesPage : Panel
                 "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
+        if (RouteManager.IsDiscord(path) &&
+            Msg.Show("O atualizador do Discord não funciona por proxy e travaria em \"Update failed\". Enquanto o Discord estiver " +
+                     "aberto pela rota, o HiddenApp pausa as atualizações automáticas dele (opção do próprio Discord) e devolve " +
+                     "como estava quando ele fechar.\n\n" +
+                     "Chamadas de voz podem continuar saindo pela sua internet normal. Continuar?",
+                "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+            return;
+
         var pids = WindowEnumerator.GetPidsForExe(path);
         if (pids.Count > 0)
         {

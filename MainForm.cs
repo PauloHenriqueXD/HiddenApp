@@ -1074,6 +1074,7 @@ public class MainForm : Form
         Cursor = Cursors.WaitCursor;
         _autoClick.StopRunning();
         RouteManager.StopAll(); // os arquivos das rotas ficam em %AppData%\HiddenApp (apagados com os dados)
+        RouteManager.RestoreDiscord(); // se um Discord foi aberto pela rota, as atualizações dele voltam ao normal
         int inUse;
         try
         {

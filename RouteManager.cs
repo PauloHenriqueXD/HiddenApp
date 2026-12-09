@@ -4,6 +4,8 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace HiddenApp;
 
@@ -45,6 +47,7 @@ internal static class RouteManager
     {
         _settings = settings;
         KillOrphans();
+        RestorePendingDiscord(); // o HiddenApp foi fechado com um Discord aberto pela rota
     }
 
     public static IReadOnlyList<RouteInfo> Routes => _settings?.Routes ?? new List<RouteInfo>();
@@ -249,16 +252,22 @@ internal static class RouteManager
     /// <summary>Desliga rotas que não estão sendo usadas por nenhuma cópia aberta.</summary>
     public static void StopUnused()
     {
-        if (Running.Count == 0) return;
+        if (Running.Count == 0 && Direct.Count == 0) return;
         var running = CloneManager.RunningPaths();
-        var used = CloneManager.ListAllClones().Where(c => c.Route != null && CloneManager.IsInUse(c.Dir, running))
-                                               .Select(c => c.Route!).ToHashSet();
+        var used = new HashSet<string>();
         // Programas abertos direto pela rota (sem cópia): contam enquanto estiverem abertos
         foreach (var (exe, id) in Direct.ToList())
         {
             if (running.Contains(exe, StringComparer.OrdinalIgnoreCase)) used.Add(id);
-            else Direct.Remove(exe);
+            else
+            {
+                Direct.Remove(exe);
+                if (IsDiscord(exe)) RestoreDiscord(); // fechou: as atualizações do Discord voltam ao normal
+            }
         }
+        if (Running.Count == 0) return;
+        foreach (var c in CloneManager.ListAllClones().Where(c => c.Route != null && CloneManager.IsInUse(c.Dir, running)))
+            used.Add(c.Route!);
         foreach (var id in Running.Keys.ToList())
             if (!used.Contains(id) && !Manual.Contains(id)) Stop(id);
     }
@@ -284,6 +293,7 @@ internal static class RouteManager
     public static int LaunchDirect(string exePath, RouteInfo route)
     {
         Start(route);
+        if (IsDiscord(exePath)) PatchDiscord(exePath);
         string args = ProxyArgs(exePath, route, "", out var env);
         string dir = Path.GetDirectoryName(exePath)!;
         int pid = Native.StartUnelevated(exePath, args, dir, env);
@@ -295,6 +305,83 @@ internal static class RouteManager
         }
         Direct[exePath] = route.Id;
         return pid;
+    }
+
+    // ---------- Discord ----------
+    // O atualizador do Discord não funciona por proxy (fica em "Update failed — retrying"). O próprio Discord tem as opções
+    // SKIP_HOST_UPDATE e SKIP_MODULE_UPDATE no settings.json: ligamos só enquanto ele está aberto pela rota e devolvemos
+    // os valores de antes quando ele fecha (anotado em discord-restore.json, caso o HiddenApp feche antes).
+
+    static string RestoreFile => Path.Combine(AppSettings.DataDir, "discord-restore.json");
+    static readonly string[] DiscordKeys = { "SKIP_HOST_UPDATE", "SKIP_MODULE_UPDATE" };
+
+    public static bool IsDiscord(string? exePath) =>
+        Path.GetFileName(exePath ?? "").ToLowerInvariant() is "discord.exe" or "discordptb.exe" or "discordcanary.exe";
+
+    /// <summary>settings.json do Discord (%AppData%\discord, discordptb ou discordcanary).</summary>
+    static string DiscordSettingsFile(string exePath) => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        Path.GetFileNameWithoutExtension(exePath).ToLowerInvariant(), "settings.json");
+
+    sealed class DiscordRestore
+    {
+        public string File { get; set; } = "";
+        /// <summary>Valor original de cada opção (null = a opção não existia).</summary>
+        public Dictionary<string, bool?> Original { get; set; } = new();
+    }
+
+    static void PatchDiscord(string exePath)
+    {
+        try
+        {
+            string file = DiscordSettingsFile(exePath);
+            var json = (File.Exists(file) ? JsonNode.Parse(File.ReadAllText(file)) : null) as JsonObject ?? new JsonObject();
+            // Se já há uma restauração pendente, ela guarda os valores originais de verdade
+            if (!File.Exists(RestoreFile))
+            {
+                var restore = new DiscordRestore { File = file };
+                foreach (var key in DiscordKeys)
+                    restore.Original[key] = json[key] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
+                File.WriteAllText(RestoreFile, JsonSerializer.Serialize(restore));
+            }
+            foreach (var key in DiscordKeys) json[key] = true;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch { /* sem o ajuste o Discord só fica tentando atualizar */ }
+    }
+
+    /// <summary>Devolve as opções de atualização do Discord como estavam antes (também usado no "Desinstalar").</summary>
+    public static void RestoreDiscord()
+    {
+        try
+        {
+            if (!File.Exists(RestoreFile)) return;
+            var restore = JsonSerializer.Deserialize<DiscordRestore>(File.ReadAllText(RestoreFile));
+            if (restore != null && File.Exists(restore.File))
+            {
+                var json = JsonNode.Parse(File.ReadAllText(restore.File)) as JsonObject ?? new JsonObject();
+                foreach (var (key, value) in restore.Original)
+                {
+                    if (value is bool b) json[key] = b;
+                    else json.Remove(key);
+                }
+                File.WriteAllText(restore.File, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            }
+            File.Delete(RestoreFile);
+        }
+        catch { }
+    }
+
+    /// <summary>Ao abrir o HiddenApp: restauração que ficou para trás, se o Discord já estiver fechado.</summary>
+    static void RestorePendingDiscord()
+    {
+        if (!File.Exists(RestoreFile)) return;
+        bool discordOpen = Process.GetProcesses().Any(p =>
+        {
+            try { return IsDiscord(p.ProcessName + ".exe"); } catch { return false; } finally { p.Dispose(); }
+        });
+        if (!discordOpen) RestoreDiscord();
     }
 
     /// <summary>Argumentos e variáveis de ambiente que fazem um programa sair pelo proxy local da rota.</summary>

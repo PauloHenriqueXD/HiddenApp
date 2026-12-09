@@ -105,10 +105,16 @@ internal static class UpdateManager
         !File.Exists(Path.Combine(AppContext.BaseDirectory, "HiddenApp.dll"));
 
     static readonly HttpClient Http = CreateClient();
+    /// <summary>Cliente que não segue redirecionamentos (para ler para onde "releases/latest" aponta).</summary>
+    static readonly HttpClient NoRedirect = CreateClient(followRedirects: false);
 
-    static HttpClient CreateClient()
+    /// <summary>A API do GitHub recusou por limite de consultas (60 por hora por endereço de internet, sem login).</summary>
+    sealed class RateLimitedException() : InvalidOperationException("O GitHub limitou as consultas por enquanto. Tente de novo mais tarde.");
+
+    static HttpClient CreateClient(bool followRedirects = true)
     {
-        var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; // tempo limite controlado por chamada
+        var handler = new HttpClientHandler { AllowAutoRedirect = followRedirects };
+        var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan }; // tempo limite controlado por chamada
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("HiddenApp", CurrentVersion.ToString()));
         return http;
     }
@@ -117,6 +123,56 @@ internal static class UpdateManager
 
     /// <summary>Retorna a versão mais nova disponível, ou null se a atual já é a mais recente.</summary>
     public static async Task<UpdateInfo?> CheckAsync(bool includePrereleases)
+    {
+        try { return await CheckApiAsync(includePrereleases); }
+        catch (RateLimitedException)
+        {
+            // Plano B sem a API: a página pública "releases/latest" não tem esse limite (só versões estáveis)
+            return await CheckWebAsync();
+        }
+    }
+
+    /// <summary>
+    /// Verificação sem a API: lê para qual tag "github.com/.../releases/latest" redireciona, monta os links
+    /// diretos do .exe e do .sha256 e pega as novidades no CHANGELOG daquela versão.
+    /// </summary>
+    static async Task<UpdateInfo?> CheckWebAsync()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var req = new HttpRequestMessage(HttpMethod.Head, $"{ReleasesPage}/latest");
+        using var resp = await NoRedirect.SendAsync(req, cts.Token);
+        string? location = resp.Headers.Location?.ToString();
+        if (location == null || !location.Contains("/releases/tag/"))
+            throw new InvalidOperationException("O GitHub limitou as consultas por enquanto. Tente de novo mais tarde.");
+
+        string tag = Uri.UnescapeDataString(location[(location.LastIndexOf('/') + 1)..]);
+        if (!SemVer.TryParse(tag, out var version) || !(version > CurrentVersion)) return null;
+
+        string download = $"{ReleasesPage}/download/{Uri.EscapeDataString(tag)}/{ExeAssetName}";
+        string notes = "";
+        try
+        {
+            string changelog = await Http.GetStringAsync(
+                $"https://raw.githubusercontent.com/{Owner}/{Repo}/{Uri.EscapeDataString(tag)}/CHANGELOG.md", cts.Token);
+            notes = ChangelogSection(changelog, version.ToString());
+        }
+        catch { /* sem novidades: o diálogo mostra só a versão */ }
+
+        return new UpdateInfo(version, tag, version.IsPrerelease, notes, $"{ReleasesPage}/tag/{tag}",
+            download, download + ".sha256", 0);
+    }
+
+    /// <summary>Texto da seção "## [X.Y.Z]" do CHANGELOG (até a próxima seção).</summary>
+    static string ChangelogSection(string changelog, string version)
+    {
+        var lines = changelog.Replace("\r", "").Split('\n');
+        int start = Array.FindIndex(lines, l => l.StartsWith($"## [{version}]"));
+        if (start < 0) return "";
+        int end = Array.FindIndex(lines, start + 1, l => l.StartsWith("## ["));
+        return string.Join("\n", lines[(start + 1)..(end < 0 ? lines.Length : end)]).Trim();
+    }
+
+    static async Task<UpdateInfo?> CheckApiAsync(bool includePrereleases)
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var releases = new List<JsonElement>();
@@ -157,7 +213,7 @@ internal static class UpdateManager
         using var resp = await Http.SendAsync(req, ct);
         if (resp.StatusCode == HttpStatusCode.NotFound) return null;
         if (resp.StatusCode == HttpStatusCode.Forbidden || (int)resp.StatusCode == 429)
-            throw new InvalidOperationException("O GitHub limitou as consultas por enquanto. Tente de novo mais tarde.");
+            throw new RateLimitedException();
         resp.EnsureSuccessStatusCode();
         return await resp.Content.ReadAsStringAsync(ct);
     }

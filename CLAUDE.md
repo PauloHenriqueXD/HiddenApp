@@ -134,6 +134,9 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 - **Só o executável publicado se atualiza** (`UpdateManager.CanSelfUpdate`): rodando pelo Visual Studio
   existe um `HiddenApp.dll` ao lado do `.exe`, e o app só oferece abrir a página do GitHub.
 - **Uma Release sem `HiddenApp.exe.sha256` não é instalada** automaticamente (por segurança).
+- **Limite da API do GitHub** (60/h por IP, sem login): no 403/429 (`RateLimitedException`), `CheckAsync` cai em `CheckWebAsync`,
+  que lê o `Location` de `github.com/.../releases/latest` (sem seguir o redirecionamento), monta os links diretos do `.exe`/`.sha256`
+  e tira as novidades da seção do `CHANGELOG.md` daquela tag (`raw.githubusercontent.com`). Só versões estáveis nesse caminho.
 - **A versão do app vem do `AssemblyInformationalVersion`** (o `<Version>` do csproj, ou o
   `-p:Version` passado pelo workflow a partir da tag). Sufixo `-algo` = beta.
 - **Links abertos pelo app** usam `UpdateManager.OpenUrl` (navegador sem privilégio de administrador).

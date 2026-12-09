@@ -5,6 +5,11 @@ Todas as mudanças relevantes do HiddenApp ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Correções
+- **"Não foi possível verificar atualizações: o GitHub limitou as consultas":** a API do GitHub aceita só 60 consultas por hora por conexão de internet (compartilhadas por todos os computadores da mesma rede). Quando isso acontece, o HiddenApp agora confere a versão pela página pública de lançamentos, que não tem esse limite, e baixa o `.exe` e o `.sha256` pelos links diretos (a conferência de segurança continua igual).
+
 ## [2.8.0] - 2026-12-09
 
 ### Novidades

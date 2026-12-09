@@ -741,5 +741,8 @@
  "Este programa só sai pela rota se aceitar proxy (navegadores e programas Electron aceitam; jogos normalmente não). O HiddenApp confere depois de abrir e avisa.": "This program only goes through the route if it accepts a proxy (browsers and Electron programs do; games usually don't). HiddenApp checks after opening and lets you know.",
  "{0} está saindo pela rota \"{1}\".": "{0} is going out through the route \"{1}\".",
  "{0} abriu, mas está se conectando direto pela sua internet, sem passar pela rota \"{1}\". Ele não aceita proxy (é o caso de jogos e de muitos programas). A rota funciona com navegadores e programas que aceitam proxy.": "{0} opened, but it's connecting directly through your internet, not through the route \"{1}\". It doesn't accept a proxy (as with games and many programs). Routes work with browsers and programs that accept a proxy.",
- "{0} — aberto agora ({1})": "{0} — open now ({1})"
+ "{0} — aberto agora ({1})": "{0} — open now ({1})",
+ "Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy (jogos normalmente não aceitam e continuam na sua internet normal).\n\nO HiddenApp abre o programa e confere em alguns segundos se ele obedeceu. Continuar?": "This program isn't a known browser. It will only go through the route if it accepts a proxy (games usually don't and stay on your normal internet).\n\nHiddenApp opens the program and checks within a few seconds whether it obeyed. Continue?",
+ "{0} já está aberto. Para ele sair pela rota, o HiddenApp precisa fechá-lo e abrir de novo.\n\nSalve o que estiver fazendo nele antes. Fechar e reabrir agora?": "{0} is already open. To go through the route, HiddenApp needs to close it and open it again.\n\nSave whatever you're doing in it first. Close and reopen now?",
+ "Abrindo {0} pela rota \"{1}\"...": "Opening {0} through the route \"{1}\"..."
 }

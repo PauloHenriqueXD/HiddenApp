@@ -107,7 +107,15 @@ internal static class RouteManager
     {
         var route = Find(CloneManager.RouteOf(cloneExe));
         if (route == null) return (0, 0);
-        var pids = WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(cloneExe));
+        return CheckConnections(WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(cloneExe)), route);
+    }
+
+    /// <summary>Mesmo teste para um programa aberto direto pela rota (sem cópia).</summary>
+    public static (int ViaRoute, int Direct) CheckDirect(string exePath, RouteInfo route) =>
+        CheckConnections(WindowEnumerator.GetPidsForExe(exePath), route);
+
+    static (int ViaRoute, int Direct) CheckConnections(HashSet<uint> pids, RouteInfo route)
+    {
         int via = 0, direct = 0;
         foreach (var c in Native.GetTcpConnections())
         {
@@ -245,8 +253,67 @@ internal static class RouteManager
         var running = CloneManager.RunningPaths();
         var used = CloneManager.ListAllClones().Where(c => c.Route != null && CloneManager.IsInUse(c.Dir, running))
                                                .Select(c => c.Route!).ToHashSet();
+        // Programas abertos direto pela rota (sem cópia): contam enquanto estiverem abertos
+        foreach (var (exe, id) in Direct.ToList())
+        {
+            if (running.Contains(exe, StringComparer.OrdinalIgnoreCase)) used.Add(id);
+            else Direct.Remove(exe);
+        }
         foreach (var id in Running.Keys.ToList())
             if (!used.Contains(id) && !Manual.Contains(id)) Stop(id);
+    }
+
+    // ---------- Abrir um programa direto pela rota (sem cópia) ----------
+
+    /// <summary>Programas (não navegadores) abertos direto pela rota nesta sessão: .exe → id da rota.</summary>
+    static readonly Dictionary<string, string> Direct = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Navegador conhecido: usa cópia (dá para ter um normal e outro pela rota ao mesmo tempo).</summary>
+    public static bool IsBrowser(string? exePath) =>
+        IsFirefox(exePath) || ChromiumExes.Contains(Path.GetFileName(exePath ?? "").ToLowerInvariant());
+
+    /// <summary>Rota de um programa aberto direto pela rota (ou null).</summary>
+    public static string? DirectRouteOf(string? exePath) =>
+        exePath != null && Direct.TryGetValue(exePath, out var id) ? id : null;
+
+    /// <summary>
+    /// Abre o próprio programa (não uma cópia) saindo pela rota. Usado para programas que não funcionam como cópia
+    /// (ex.: Discord e outros Electron instalados pelo Squirrel procuram os módulos na pasta original).
+    /// O programa precisa estar fechado antes: se já estiver aberto, ele só repassaria para a janela existente.
+    /// </summary>
+    public static int LaunchDirect(string exePath, RouteInfo route)
+    {
+        Start(route);
+        string args = ProxyArgs(exePath, route, "", out var env);
+        string dir = Path.GetDirectoryName(exePath)!;
+        int pid = Native.StartUnelevated(exePath, args, dir, env);
+        if (pid == 0)
+        {
+            var psi = new ProcessStartInfo(exePath, args) { WorkingDirectory = dir, UseShellExecute = false };
+            foreach (var (k, v) in env) psi.Environment[k] = v;
+            pid = Process.Start(psi)?.Id ?? 0;
+        }
+        Direct[exePath] = route.Id;
+        return pid;
+    }
+
+    /// <summary>Argumentos e variáveis de ambiente que fazem um programa sair pelo proxy local da rota.</summary>
+    static string ProxyArgs(string exePath, RouteInfo route, string args, out Dictionary<string, string> env)
+    {
+        // Programas que leem proxy de variáveis de ambiente (curl, Python, Go, Node e outros)
+        string socks = $"socks5://127.0.0.1:{route.Port}";
+        env = new Dictionary<string, string>
+        {
+            ["ALL_PROXY"] = $"socks5h://127.0.0.1:{route.Port}",
+            ["HTTP_PROXY"] = socks,
+            ["HTTPS_PROXY"] = socks,
+            ["NO_PROXY"] = "localhost,127.0.0.1"
+        };
+        if (!IsChromiumLike(exePath)) return args;
+        // Chromium/Electron: proxy SOCKS5 (o nome do site também é resolvido pelo túnel) e WebRTC sem vazar o endereço real
+        return $"{args} --proxy-server=\"socks5://127.0.0.1:{route.Port}\" " +
+               $"--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" " +
+               "--force-webrtc-ip-handling-policy=disable_non_proxied_udp";
     }
 
     // ---------- Abrir a cópia pela rota ----------
@@ -270,25 +337,10 @@ internal static class RouteManager
         }
 
         Start(route);
-        // Programas que leem proxy de variáveis de ambiente (curl, Python, Go, Node e outros)
-        string socks = $"socks5://127.0.0.1:{route.Port}";
-        env = new Dictionary<string, string>
-        {
-            ["ALL_PROXY"] = $"socks5h://127.0.0.1:{route.Port}",
-            ["HTTP_PROXY"] = socks,
-            ["HTTPS_PROXY"] = socks,
-            ["NO_PROXY"] = "localhost,127.0.0.1"
-        };
-        if (firefox)
-        {
-            WriteFirefoxPrefs(cloneExe, route.Port);
-            return args;
-        }
-        if (!IsChromiumLike(cloneExe)) return args;
-        // Chromium/Electron: proxy SOCKS5 (o nome do site também é resolvido pelo túnel) e WebRTC sem vazar o endereço real
-        return $"{args} --proxy-server=\"socks5://127.0.0.1:{route.Port}\" " +
-               $"--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" " +
-               "--force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+        string result = ProxyArgs(cloneExe, route, args, out var vars);
+        env = vars;
+        if (firefox) WriteFirefoxPrefs(cloneExe, route.Port);
+        return result;
     }
 
     const string FirefoxMarker = "// HiddenApp: rota";

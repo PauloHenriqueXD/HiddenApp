@@ -502,13 +502,68 @@ internal class RoutesPage : Panel
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
             path = dlg.FileName;
         }
+        // Navegador: cópia (um normal e outro pela rota ao mesmo tempo)
+        if (RouteManager.IsBrowser(path))
+        {
+            OpenBrowserRequested?.Invoke(path, r.Id);
+            return;
+        }
+        _ = OpenDirectAsync(path, r);
+    }
+
+    /// <summary>
+    /// Outros programas não funcionam bem como cópia (ex.: Discord procura os módulos na pasta original) e quase sempre
+    /// só deixam abrir um por vez: são fechados (com confirmação) e reabertos do original já saindo pela rota.
+    /// </summary>
+    async Task OpenDirectAsync(string path, RouteInfo r)
+    {
+        string name = Path.GetFileNameWithoutExtension(path);
         if (!RouteManager.KnownToWork(path) &&
             Msg.Show("Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy " +
                      "(jogos normalmente não aceitam e continuam na sua internet normal).\n\n" +
-                     "O HiddenApp abre uma cópia e confere em alguns segundos se ele obedeceu. Continuar?",
+                     "O HiddenApp abre o programa e confere em alguns segundos se ele obedeceu. Continuar?",
                 "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
-        OpenBrowserRequested?.Invoke(path, r.Id);
+
+        var pids = WindowEnumerator.GetPidsForExe(path);
+        if (pids.Count > 0)
+        {
+            if (Msg.Show(L.F("{0} já está aberto. Para ele sair pela rota, o HiddenApp precisa fechá-lo e abrir de novo.\n\n" +
+                             "Salve o que estiver fazendo nele antes. Fechar e reabrir agora?", name),
+                    "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            foreach (var pid in pids)
+                try { using var proc = Process.GetProcessById((int)pid); proc.Kill(true); } catch { }
+            for (int i = 0; i < 25 && WindowEnumerator.GetPidsForExe(path).Count > 0; i++) await Task.Delay(200);
+        }
+
+        try
+        {
+            UseWaitCursor = true;
+            await Task.Run(() => RouteManager.LaunchDirect(path, r));
+            StatusMessage?.Invoke(L.F("Abrindo {0} pela rota \"{1}\"...", name, r.Name));
+        }
+        catch (Exception ex)
+        {
+            Msg.Show(ex.Message, "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        finally { UseWaitCursor = false; UpdateRouteButtons(); }
+
+        // Confere se o programa obedeceu (conexões com o proxy local ou direto para a internet)
+        var (via, direct) = (0, 0);
+        for (int i = 0; i < 6 && via == 0 && direct == 0; i++)
+        {
+            await Task.Delay(2500);
+            (via, direct) = await Task.Run(() => RouteManager.CheckDirect(path, r));
+        }
+        if (via > 0)
+            StatusMessage?.Invoke(L.F("{0} está saindo pela rota \"{1}\".", name, r.Name));
+        else if (direct > 0)
+            Msg.Show(L.F("{0} abriu, mas está se conectando direto pela sua internet, sem passar pela rota \"{1}\". " +
+                         "Ele não aceita proxy (é o caso de jogos e de muitos programas). A rota funciona com navegadores e " +
+                         "programas que aceitam proxy.", name, r.Name),
+                "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     void DrawRouteItem(object? sender, DrawItemEventArgs e)

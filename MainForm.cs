@@ -1442,8 +1442,9 @@ public class MainForm : Form
             // Derruba também as conexões que já estavam abertas
             int killed = Native.KillTcpConnections(WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(path)));
             // Cópia saindo por uma rota: o firewall não pega o túnel (é outro programa), então desliga a rota também
-            bool routeOff = CloneManager.RouteOf(path) is string routeId && RouteManager.IsRunning(routeId);
-            if (routeOff) RouteManager.Stop(CloneManager.RouteOf(path)!);
+            string? pathRoute = CloneManager.RouteOf(path) ?? RouteManager.DirectRouteOf(path);
+            bool routeOff = pathRoute != null && RouteManager.IsRunning(pathRoute);
+            if (routeOff) RouteManager.Stop(pathRoute!);
             SetStatus(L.F("Internet bloqueada para {0}.", name) +
                       (killed > 0 ? " " + L.F("({0} conexão(ões) aberta(s) derrubada(s))", killed) : "") +
                       (routeOff ? " " + L.T("A rota dela também foi desligada.") : ""));

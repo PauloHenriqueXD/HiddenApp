@@ -243,6 +243,11 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   ao lado do .exe) recebem `--proxy-server`; todos recebem `ALL_PROXY`/`HTTP(S)_PROXY` (o `Native.StartUnelevated` monta o bloco de
   ambiente com `CreateEnvironmentBlock` + extras). Depois de abrir, `MainForm.CheckRouteObeyed` olha as conexões da cópia
   (`RouteManager.CheckConnections`: com o proxy local = obedeceu; direto para IP público = avisa que o programa ignora proxy).
+  **Na aba Rotas, só navegadores (`IsBrowser`) abrem como cópia.** Outros programas são abertos **do original** por
+  `RouteManager.LaunchDirect` (fechando antes, com confirmação, se já estiverem abertos): Electron instalados pelo Squirrel
+  (Discord, Slack...) quebram como cópia ("Cannot find module discord_desktop_core": procuram os módulos na pasta original) e quase
+  todos só aceitam uma instância. Esses ficam em `RouteManager.Direct` (.exe → rota, só nesta sessão), contam no `StopUnused`
+  enquanto abertos e o `BlockPath` também desliga a rota deles (`DirectRouteOf`).
   "Conseguir um .conf grátis" abre `account.protonvpn.com/downloads` e vigia `%UserProfile%\Downloads` (*.conf, 15 min) para oferecer importar.
   Arrastar e soltar não funciona (o app é administrador e o Windows bloqueia arrastar do Explorer para ele).
   **Layout:** labels longas da aba usam `AutoSize` + `Anchor` Left|Right dentro de `TableLayoutPanel` com coluna `Percent 100` (`Column()`);

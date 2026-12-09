@@ -5,7 +5,7 @@ Todas as mudanças relevantes do HiddenApp ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [2.8.0] - 2026-12-09
 
 ### Novidades
 - **Cópias reaproveitadas:** ao abrir uma cópia bloqueável, o HiddenApp escolhe sozinho uma cópia que já existe, está fechada e não tem nome. Só cria uma nova quando todas estão abertas. Cópias com nome ou favoritas (perfil próprio) nunca são usadas sem você escolher.

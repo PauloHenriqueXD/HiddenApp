@@ -341,15 +341,17 @@ internal static class CloneManager
         if (args.Contains(DataDirName))
             Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(cloneExe)!, DataDirName));
 
-        // Cópia que sai por uma rota (aba Rotas): liga o túnel e aponta o navegador para ele
-        args = RouteManager.PrepareLaunch(cloneExe, args);
+        // Cópia que sai por uma rota (aba Rotas): liga o túnel e aponta o programa para ele
+        args = RouteManager.PrepareLaunch(cloneExe, args, out var env);
 
         string workDir = Path.GetDirectoryName(cloneExe)!;
-        int pid = Native.StartUnelevated(cloneExe, args, workDir);
+        int pid = Native.StartUnelevated(cloneExe, args, workDir, env);
         if (pid != 0) return pid;
 
         // Plano B: abre normalmente (vai herdar o modo administrador)
-        var p = Process.Start(new ProcessStartInfo(cloneExe, args) { WorkingDirectory = workDir, UseShellExecute = false });
+        var psi = new ProcessStartInfo(cloneExe, args) { WorkingDirectory = workDir, UseShellExecute = false };
+        if (env != null) foreach (var (k, v) in env) psi.Environment[k] = v;
+        var p = Process.Start(psi);
         return p?.Id ?? 0;
     }
 

@@ -17,7 +17,7 @@ internal class RoutesPage : Panel
     readonly ThemedToolTip _tips;
 
     readonly TableLayoutPanel _grid = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-    readonly Card _vpnCard = new("Sair por outro lugar", "VPN só para um navegador");
+    readonly Card _vpnCard = new("Sair por outro lugar", "VPN só para um programa");
     readonly Card _diagCard = new("Diagnóstico", "ping e caminho até o servidor");
 
     // ---------- VPN ----------
@@ -26,7 +26,7 @@ internal class RoutesPage : Panel
         Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawFixed,
         ItemHeight = Theme.S(46), IntegralHeight = false
     };
-    readonly Label _routeStatus = new() { AutoSize = true, Tag = "muted", Margin = new Padding(0, Theme.S(6), 0, Theme.S(6)) };
+    readonly Label _routeStatus = new() { AutoSize = true, Tag = "muted", Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, Theme.S(6), 0, Theme.S(6)) };
     readonly RoundButton _btnPower = new("Ligar", ButtonKind.Success);
     readonly RoundButton _btnTest = new("Testar país");
     readonly ComboBox _browser = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Dock = DockStyle.Fill };
@@ -37,14 +37,14 @@ internal class RoutesPage : Panel
     readonly ComboBox _server = new() { DropDownStyle = ComboBoxStyle.DropDown, FlatStyle = FlatStyle.Flat, Dock = DockStyle.Fill };
     readonly RoundButton _btnPing = new("Medir ping", ButtonKind.Primary);
     readonly RoundButton _btnTrace = new("Ver caminho");
-    readonly Label _stats = new() { AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, Theme.S(4)) };
+    readonly Label _stats = new() { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, Theme.S(8), 0, Theme.S(4)) };
     readonly PingGraph _graph = new() { Dock = DockStyle.Fill, Margin = new Padding(0, Theme.S(4), 0, Theme.S(8)) };
     readonly ListBox _hops = new()
     {
         Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawFixed,
         ItemHeight = Theme.S(24), IntegralHeight = false
     };
-    readonly Label _verdict = new() { AutoSize = true, Margin = new Padding(0, Theme.S(8), 0, 0) };
+    readonly Label _verdict = new() { AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, Theme.S(8), 0, 0) };
     readonly System.Windows.Forms.Timer _pingTimer = new() { Interval = 1000 };
     readonly List<long?> _samples = new();
     IPAddress? _target;
@@ -102,19 +102,26 @@ internal class RoutesPage : Panel
     // =====================================================================
     //  Montagem
     // =====================================================================
+    // Label com AutoSize ancorada nas duas laterais: a TableLayoutPanel limita a largura e o texto quebra linha sozinho
     static Label Muted(string text) => new()
     {
-        Text = text, AutoSize = true, Tag = "muted", Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.S(8))
+        Text = text, AutoSize = true, Tag = "muted", Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 0, 0, Theme.S(8))
     };
+
+    static TableLayoutPanel Column()
+    {
+        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0) };
+        t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        return t;
+    }
 
     void BuildVpnCard()
     {
-        var intro = Muted("Faz um navegador parecer estar em outro país (por uma VPN WireGuard sua), sem mexer no resto do PC: " +
-                          "jogos e outros programas continuam na sua internet normal.");
-        intro.Resize += (_, _) => intro.MaximumSize = new Size(Math.Max(Theme.S(100), _vpnCard.ClientSize.Width - _vpnCard.Padding.Horizontal), 0);
+        var intro = Muted("Faz um programa (ex.: um navegador) sair por uma VPN WireGuard sua e parecer estar em outro país, " +
+                          "sem mexer no resto do PC: os outros programas continuam na sua internet normal.");
 
         var btnImport = RoundButton.IconTextButton(Theme.Glyph.Add, "Importar .conf", ButtonKind.Success);
-        var btnRename = RoundButton.IconButton(Theme.Glyph.Rename, "Renomear rota", ButtonKind.Secondary);
+        var btnRename = RoundButton.IconButton(Theme.Glyph.Edit, "Renomear rota", ButtonKind.Secondary);
         var btnRemove = RoundButton.IconButton(Theme.Glyph.Delete, "Remover rota", ButtonKind.Danger);
         var btnHelp = RoundButton.IconTextButton(Theme.Glyph.Help, "Conseguir um .conf grátis", ButtonKind.Secondary);
         btnImport.Margin = new Padding(0, 0, Theme.S(6), Theme.S(8));
@@ -122,13 +129,13 @@ internal class RoutesPage : Panel
         btnImport.Click += (_, _) => ImportRoute();
         btnRename.Click += (_, _) => RenameRoute();
         btnRemove.Click += (_, _) => RemoveRoute();
-        btnHelp.Click += (_, _) => UpdateManager.OpenUrl("https://protonvpn.com/support/wireguard-configurations");
+        btnHelp.Click += (_, _) => GetFreeConf();
 
         _btnPower.Click += (_, _) => TogglePower();
         _btnTest.Click += async (_, _) => await TestRoute();
         _btnPower.Margin = _btnTest.Margin = new Padding(0, 0, Theme.S(6), 0);
 
-        var btnOpen = new RoundButton("Abrir navegador", ButtonKind.Primary) { Margin = new Padding(Theme.S(6), 0, 0, 0), Dock = DockStyle.Fill };
+        var btnOpen = new RoundButton("Abrir pela rota", ButtonKind.Primary) { Margin = new Padding(Theme.S(6), 0, 0, 0), Dock = DockStyle.Fill };
         btnOpen.Click += (_, _) => OpenBrowser();
         FillBrowsers();
 
@@ -141,7 +148,7 @@ internal class RoutesPage : Panel
         var power = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.S(10)), WrapContents = false };
         power.Controls.AddRange(new Control[] { _btnPower, _btnTest });
 
-        var browserLabel = new Label { Text = "Abrir pela rota selecionada:", AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(4)) };
+        var browserLabel = new Label { Text = "Programa para abrir pela rota selecionada:", AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(4)) };
         var browserRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
         browserRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         browserRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -152,7 +159,7 @@ internal class RoutesPage : Panel
         frame.Controls.Add(_routeList);
         frame.Paint += (_, e) => { using var pen = new Pen(Theme.Current.Border); e.Graphics.DrawRectangle(pen, 0, 0, frame.Width - 1, frame.Height - 1); };
 
-        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0) };
+        var t = Column();
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -168,7 +175,6 @@ internal class RoutesPage : Panel
         t.Controls.Add(browserLabel, 0, 5);
         t.Controls.Add(browserRow, 0, 6);
         _vpnCard.Controls.Add(t);
-        _routeStatus.Resize += (_, _) => _routeStatus.MaximumSize = intro.MaximumSize;
 
         _tips.Set(btnImport, "Importar .conf",
             "Adiciona uma rota a partir de um arquivo de configuração WireGuard (.conf) — por exemplo, o do ProtonVPN grátis. " +
@@ -176,24 +182,24 @@ internal class RoutesPage : Panel
         _tips.Set(btnRename, "Renomear rota", "Muda o nome da rota (ex.: Holanda, Europa).");
         _tips.Set(btnRemove, "Remover rota", "Apaga a rota e o arquivo dela. Cópias que saíam por ela voltam para a internet normal.");
         _tips.Set(btnHelp, "Conseguir um .conf grátis",
-            "Abre a página do ProtonVPN que explica como baixar um arquivo WireGuard (o plano grátis também baixa): " +
-            "entre na conta, vá em Downloads → WireGuard configuration, escolha um servidor grátis e baixe o .conf.");
+            "Abre a página de downloads do ProtonVPN (o plano grátis também baixa). Entre na conta, vá em WireGuard configuration, " +
+            "escolha um servidor grátis e baixe o .conf: o HiddenApp percebe o arquivo na pasta Downloads e oferece importar sozinho.");
         _tips.Set(_btnPower, "Ligar / desligar",
             "Liga ou desliga o túnel da rota selecionada. Normalmente não precisa: ele liga sozinho ao abrir o navegador e " +
             "desliga quando nenhuma cópia que usa a rota está aberta.");
         _tips.Set(_btnTest, "Testar país", "Mostra com qual endereço e de qual país você aparece saindo por esta rota (pergunta para a Cloudflare).");
-        _tips.Set(btnOpen, "Abrir navegador",
-            "Abre uma cópia do navegador escolhido saindo pela rota selecionada. Só essa cópia sai pela VPN; " +
-            "o navegador normal, jogos e o resto do PC continuam na sua internet.");
-        _tips.Set(_browser, "Navegador", "Navegador que vai abrir pela rota (Chrome, Edge, Brave, Opera, Vivaldi ou Firefox).");
+        _tips.Set(btnOpen, "Abrir pela rota",
+            "Abre uma cópia do programa escolhido saindo pela rota selecionada. Só essa cópia sai pela VPN; " +
+            "o original e o resto do PC continuam na sua internet. Depois de abrir, o HiddenApp confere se o programa obedeceu.");
+        _tips.Set(_browser, "Programa",
+            "Navegadores (Chrome, Edge, Brave, Opera, Vivaldi, Firefox) e programas feitos com Electron (Discord, Spotify...) sempre obedecem. " +
+            "Outros programas só se aceitarem proxy — jogos normalmente não aceitam.");
     }
 
     void BuildDiagCard()
     {
         var intro = Muted("Escolha um programa conectado (ex.: o jogo) para medir o ping até o servidor dele e ver em que ponto do caminho " +
                           "o atraso aparece: na sua casa, na operadora ou perto do servidor.");
-        intro.Resize += (_, _) => intro.MaximumSize = new Size(Math.Max(Theme.S(100), _diagCard.ClientSize.Width - _diagCard.Padding.Horizontal), 0);
-        _verdict.Resize += (_, _) => _verdict.MaximumSize = intro.MaximumSize;
 
         var btnRefresh = RoundButton.IconButton(Theme.Glyph.Refresh, "Atualizar programas", ButtonKind.Secondary);
         btnRefresh.Margin = new Padding(Theme.S(6), 0, 0, 0);
@@ -227,7 +233,7 @@ internal class RoutesPage : Panel
         hopsFrame.Controls.Add(_hops);
         hopsFrame.Paint += (_, e) => { using var pen = new Pen(Theme.Current.Border); e.Graphics.DrawRectangle(pen, 0, 0, hopsFrame.Width - 1, hopsFrame.Height - 1); };
 
-        var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0) };
+        var t = Column();
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -304,10 +310,16 @@ internal class RoutesPage : Panel
         using var dlg = new OpenFileDialog
         {
             Filter = L.T("Configuração WireGuard (*.conf)|*.conf|Todos os arquivos (*.*)|*.*"),
-            Title = L.T("Escolha o arquivo .conf da VPN")
+            Title = L.T("Escolha o arquivo .conf da VPN"),
+            InitialDirectory = DownloadsDir
         };
         if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
-        string name = Path.GetFileNameWithoutExtension(dlg.FileName);
+        ImportFile(dlg.FileName);
+    }
+
+    void ImportFile(string file)
+    {
+        string name = Path.GetFileNameWithoutExtension(file);
         using (var ask = new TextPromptDialog("Nome da rota", "Como chamar esta rota? (ex.: Holanda, Europa)", name))
         {
             if (ask.ShowDialog(FindForm()) != DialogResult.OK) return;
@@ -315,7 +327,7 @@ internal class RoutesPage : Panel
         }
         try
         {
-            var r = RouteManager.Import(dlg.FileName, name);
+            var r = RouteManager.Import(file, name);
             RefreshRoutes();
             _routeList.SelectedItem = r;
             StatusMessage?.Invoke(L.F("Rota \"{0}\" adicionada. Use \"Testar país\" para conferir.", r.Name));
@@ -324,6 +336,60 @@ internal class RoutesPage : Panel
         {
             Msg.Show(ex.Message, "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+    }
+
+    // ---------- .conf grátis: abre o ProtonVPN e percebe o arquivo baixado ----------
+    FileSystemWatcher? _downloadsWatcher;
+    readonly System.Windows.Forms.Timer _watchTimeout = new() { Interval = 15 * 60_000 };
+    readonly HashSet<string> _offered = new(StringComparer.OrdinalIgnoreCase);
+
+    static string DownloadsDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+
+    void GetFreeConf()
+    {
+        UpdateManager.OpenUrl("https://account.protonvpn.com/downloads");
+        WatchDownloads();
+        Msg.Show("Abrimos a página de downloads do ProtonVPN no navegador. Para conseguir o arquivo grátis:\n\n" +
+                 "1. Entre na sua conta (ou crie uma, é grátis).\n" +
+                 "2. Em \"WireGuard configuration\", escolha Windows e um servidor gratuito (ex.: Holanda) e clique em Create/Download.\n" +
+                 "3. Pronto: assim que o .conf chegar na pasta Downloads, o HiddenApp pergunta se quer importar.",
+            "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    void WatchDownloads()
+    {
+        if (!Directory.Exists(DownloadsDir)) return;
+        StopWatching(null, EventArgs.Empty);
+        _downloadsWatcher = new FileSystemWatcher(DownloadsDir, "*.conf") { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite };
+        // Navegadores baixam com outro nome e renomeiam no fim, por isso Renamed também conta
+        _downloadsWatcher.Created += (_, e) => OnDownloaded(e.FullPath);
+        _downloadsWatcher.Renamed += (_, e) => OnDownloaded(e.FullPath);
+        _downloadsWatcher.EnableRaisingEvents = true;
+        _watchTimeout.Tick += StopWatching;
+        _watchTimeout.Start();
+    }
+
+    void StopWatching(object? sender, EventArgs e)
+    {
+        _watchTimeout.Stop();
+        _watchTimeout.Tick -= StopWatching;
+        _downloadsWatcher?.Dispose();
+        _downloadsWatcher = null;
+    }
+
+    void OnDownloaded(string path)
+    {
+        if (!path.EndsWith(".conf", StringComparison.OrdinalIgnoreCase) || !IsHandleCreated) return;
+        BeginInvoke(async () =>
+        {
+            if (!_offered.Add(path)) return;
+            await Task.Delay(1500); // espera o navegador terminar de gravar
+            try { if (!File.ReadAllText(path).Contains("[Interface]")) return; } catch { return; }
+            StopWatching(null, EventArgs.Empty);
+            if (Msg.Show(L.F("O arquivo \"{0}\" chegou na pasta Downloads. Importar como rota?", Path.GetFileName(path)),
+                    "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                ImportFile(path);
+        });
     }
 
     void RenameRoute()
@@ -392,7 +458,7 @@ internal class RoutesPage : Panel
         _browser.Items.Clear();
         foreach (var (name, paths) in candidates)
             if (paths.FirstOrDefault(File.Exists) is string path) _browser.Items.Add(new BrowserItem(path, name));
-        _browser.Items.Add(new BrowserItem("", L.T("Outro navegador...")));
+        _browser.Items.Add(new BrowserItem("", L.T("Outro programa...")));
         _browser.SelectedIndex = 0;
     }
 
@@ -407,16 +473,16 @@ internal class RoutesPage : Panel
         string path = b.Path;
         if (path.Length == 0)
         {
-            using var dlg = new OpenFileDialog { Filter = L.T("Programas (*.exe)|*.exe"), Title = L.T("Escolha o navegador") };
+            using var dlg = new OpenFileDialog { Filter = L.T("Programas (*.exe)|*.exe"), Title = L.T("Escolha o programa") };
             if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
             path = dlg.FileName;
         }
-        if (!RouteManager.Supports(path))
-        {
-            Msg.Show("Só navegadores Chrome, Edge, Brave, Opera, Vivaldi e Firefox podem sair por uma rota.", "HiddenApp",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!RouteManager.KnownToWork(path) &&
+            Msg.Show("Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy " +
+                     "(jogos normalmente não aceitam e continuam na sua internet normal).\n\n" +
+                     "O HiddenApp abre uma cópia e confere em alguns segundos se ele obedeceu. Continuar?",
+                "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
-        }
         OpenBrowserRequested?.Invoke(path, r.Id);
     }
 
@@ -451,14 +517,7 @@ internal class RoutesPage : Panel
     // =====================================================================
     //  Diagnóstico
     // =====================================================================
-    static bool IsPublic(IPAddress ip)
-    {
-        if (IPAddress.IsLoopback(ip)) return false;
-        byte[] b = ip.GetAddressBytes();
-        if (b.Length != 4) return true;
-        return !(b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) ||
-                 (b[0] == 169 && b[1] == 254) || b[0] == 0 || b[0] >= 224);
-    }
+    static bool IsPublic(IPAddress ip) => RouteManager.IsPublic(ip);
 
     static bool IsCgnat(IPAddress ip)
     {

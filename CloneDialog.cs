@@ -238,14 +238,17 @@ public class CloneDialog : Form
     void UpdateRouteHint()
     {
         _routeHint.ForeColor = Theme.Current.Muted;
-        if (!RouteManager.Supports(ExePath))
-            _routeHint.Text = L.T("Só navegadores (Chrome, Edge, Brave, Opera, Vivaldi, Firefox) podem sair por uma rota.");
-        else if (_route.Items.Count <= 1)
+        if (_route.Items.Count <= 1)
             _routeHint.Text = L.T("Para esta cópia parecer de outro país, cadastre uma VPN na aba Rotas.");
         else if (RouteId != null && _startBlocked.Checked)
         {
             _routeHint.ForeColor = Theme.Current.Favorite;
             _routeHint.Text = L.T("Com \"Abrir a cópia já sem internet\" ligado, a cópia fica sem internet e a rota não é usada.");
+        }
+        else if (RouteId != null && !RouteManager.KnownToWork(ExePath))
+        {
+            _routeHint.ForeColor = Theme.Current.Favorite;
+            _routeHint.Text = L.T("Este programa só sai pela rota se aceitar proxy (navegadores e programas Electron aceitam; jogos normalmente não). O HiddenApp confere depois de abrir e avisa.");
         }
         else if (RouteId != null)
             _routeHint.Text = L.T("Só esta cópia sai pela rota (VPN). O resto do PC, jogos e o navegador normal continuam na sua internet.");

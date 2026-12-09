@@ -1591,7 +1591,10 @@ public class MainForm : Form
 
             // Confere se o programa abriu mesmo uma instância separada
             await Task.Delay(4000);
-            if (WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(res.CloneExe)).Count == 0)
+            bool running = WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(res.CloneExe)).Count > 0;
+            if (running && !startBlocked && RouteManager.Find(CloneManager.RouteOf(res.CloneExe)) is RouteInfo usedRoute)
+                await CheckRouteObeyed(res.CloneExe, usedRoute);
+            if (!running)
             {
                 Msg.Show(
                     "A cópia foi iniciada mas fechou logo em seguida.\n\n" +
@@ -1611,6 +1614,27 @@ public class MainForm : Form
             UseWaitCursor = false;
             RefreshAll();
         }
+    }
+
+    /// <summary>
+    /// Depois de abrir uma cópia com rota, olha as conexões dela: pelo proxy local = obedeceu; direto para a internet = o
+    /// programa ignora proxy (jogos e muitos programas), e o usuário é avisado.
+    /// </summary>
+    async Task CheckRouteObeyed(string cloneExe, RouteInfo route)
+    {
+        var (via, direct) = (0, 0);
+        for (int i = 0; i < 4 && via == 0 && direct == 0; i++)
+        {
+            await Task.Delay(2500);
+            (via, direct) = await Task.Run(() => RouteManager.CheckConnections(cloneExe));
+        }
+        if (via > 0)
+            SetStatus(L.F("{0} está saindo pela rota \"{1}\".", DisplayName(cloneExe), route.Name));
+        else if (direct > 0)
+            Msg.Show(L.F("{0} abriu, mas está se conectando direto pela sua internet, sem passar pela rota \"{1}\". " +
+                         "Ele não aceita proxy (é o caso de jogos e de muitos programas). A rota funciona com navegadores e " +
+                         "programas que aceitam proxy.", DisplayName(cloneExe), route.Name),
+                "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     void ManageClones()

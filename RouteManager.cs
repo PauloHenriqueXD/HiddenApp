@@ -58,15 +58,64 @@ internal static class RouteManager
 
     static bool HasExited(Process p) { try { return p.HasExited; } catch { return true; } }
 
-    // ---------- Navegadores suportados ----------
+    // ---------- Programas ----------
 
     static readonly string[] ChromiumExes = { "chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe" };
 
-    /// <summary>O programa aceita sair por uma rota? (navegadores Chromium e Firefox)</summary>
-    public static bool Supports(string? exePath)
+    /// <summary>Qualquer programa pode tentar sair por uma rota (o HiddenApp confere depois de abrir).</summary>
+    public static bool Supports(string? exePath) => !string.IsNullOrWhiteSpace(exePath) &&
+        exePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsFirefox(string? exePath) =>
+        Path.GetFileName(exePath ?? "").Equals("firefox.exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Navegador Chromium ou programa feito com Electron/CEF (Discord, Spotify, VS Code...): aceitam --proxy-server.
+    /// Reconhece pelos arquivos que esses programas sempre trazem ao lado do .exe.
+    /// </summary>
+    public static bool IsChromiumLike(string? exePath)
     {
-        string name = Path.GetFileName(exePath ?? "").ToLowerInvariant();
-        return ChromiumExes.Contains(name) || name == "firefox.exe";
+        if (string.IsNullOrEmpty(exePath)) return false;
+        if (ChromiumExes.Contains(Path.GetFileName(exePath).ToLowerInvariant())) return true;
+        string dir = Path.GetDirectoryName(exePath) ?? "";
+        try
+        {
+            return File.Exists(Path.Combine(dir, "v8_context_snapshot.bin")) ||
+                   (File.Exists(Path.Combine(dir, "icudtl.dat")) && File.Exists(Path.Combine(dir, "resources.pak")));
+        }
+        catch { return false; }
+    }
+
+    /// <summary>O programa costuma obedecer a rota? (navegadores e Electron sim; o resto depende do programa)</summary>
+    public static bool KnownToWork(string? exePath) => IsFirefox(exePath) || IsChromiumLike(exePath);
+
+    /// <summary>Endereço da internet (não é da rede local nem do próprio PC).</summary>
+    public static bool IsPublic(IPAddress ip)
+    {
+        if (IPAddress.IsLoopback(ip)) return false;
+        byte[] b = ip.GetAddressBytes();
+        if (b.Length != 4) return true;
+        return !(b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) ||
+                 (b[0] == 169 && b[1] == 254) || b[0] == 0 || b[0] >= 224);
+    }
+
+    /// <summary>
+    /// Confere se a cópia aberta está mesmo saindo pela rota: conta as conexões dela com o proxy local
+    /// e as que vão direto para a internet (programa que ignora proxy).
+    /// </summary>
+    public static (int ViaRoute, int Direct) CheckConnections(string cloneExe)
+    {
+        var route = Find(CloneManager.RouteOf(cloneExe));
+        if (route == null) return (0, 0);
+        var pids = WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(cloneExe));
+        int via = 0, direct = 0;
+        foreach (var c in Native.GetTcpConnections())
+        {
+            if (!pids.Contains(c.Pid)) continue;
+            if (IPAddress.IsLoopback(c.Remote) && c.RemotePort == route.Port) via++;
+            else if (IsPublic(c.Remote)) direct++;
+        }
+        return (via, direct);
     }
 
     // ---------- Cadastro ----------
@@ -203,11 +252,12 @@ internal static class RouteManager
     /// com o proxy; se não tem rota, devolve os argumentos como vieram (e desfaz o proxy do Firefox, se havia).
     /// Cópia bloqueada nunca sai pela rota: o bloqueio do firewall vale para ela, mas não para o wireproxy.
     /// </summary>
-    public static string PrepareLaunch(string cloneExe, string args)
+    public static string PrepareLaunch(string cloneExe, string args, out Dictionary<string, string>? env)
     {
+        env = null;
         string? id = CloneManager.RouteOf(cloneExe);
         var route = Find(id);
-        bool firefox = Path.GetFileName(cloneExe).Equals("firefox.exe", StringComparison.OrdinalIgnoreCase);
+        bool firefox = IsFirefox(cloneExe);
 
         if (route == null || FirewallManager.IsBlocked(cloneExe) || !Supports(cloneExe))
         {
@@ -216,12 +266,22 @@ internal static class RouteManager
         }
 
         Start(route);
+        // Programas que leem proxy de variáveis de ambiente (curl, Python, Go, Node e outros)
+        string socks = $"socks5://127.0.0.1:{route.Port}";
+        env = new Dictionary<string, string>
+        {
+            ["ALL_PROXY"] = $"socks5h://127.0.0.1:{route.Port}",
+            ["HTTP_PROXY"] = socks,
+            ["HTTPS_PROXY"] = socks,
+            ["NO_PROXY"] = "localhost,127.0.0.1"
+        };
         if (firefox)
         {
             WriteFirefoxPrefs(cloneExe, route.Port);
             return args;
         }
-        // Chromium: proxy SOCKS5 (o nome do site também é resolvido pelo túnel) e WebRTC sem vazar o endereço real
+        if (!IsChromiumLike(cloneExe)) return args;
+        // Chromium/Electron: proxy SOCKS5 (o nome do site também é resolvido pelo túnel) e WebRTC sem vazar o endereço real
         return $"{args} --proxy-server=\"socks5://127.0.0.1:{route.Port}\" " +
                $"--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" " +
                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp";

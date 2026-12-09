@@ -239,6 +239,14 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   **um por rota** (a mesma chave WireGuard em dois processos derruba a conexão). A rota da cópia fica em `_HiddenApp.json` (`Route`);
   `CloneManager.Launch` chama `RouteManager.PrepareLaunch`, que liga o túnel e acrescenta `--proxy-server=socks5://...`,
   `--host-resolver-rules` (DNS pelo túnel) e `--force-webrtc-ip-handling-policy` (Chromium) ou grava `user.js` no perfil (Firefox).
+  Qualquer `.exe` pode ter rota: Chromium/Electron (`IsChromiumLike`: nome conhecido ou `v8_context_snapshot.bin`/`icudtl.dat`+`resources.pak`
+  ao lado do .exe) recebem `--proxy-server`; todos recebem `ALL_PROXY`/`HTTP(S)_PROXY` (o `Native.StartUnelevated` monta o bloco de
+  ambiente com `CreateEnvironmentBlock` + extras). Depois de abrir, `MainForm.CheckRouteObeyed` olha as conexões da cópia
+  (`RouteManager.CheckConnections`: com o proxy local = obedeceu; direto para IP público = avisa que o programa ignora proxy).
+  "Conseguir um .conf grátis" abre `account.protonvpn.com/downloads` e vigia `%UserProfile%\Downloads` (*.conf, 15 min) para oferecer importar.
+  Arrastar e soltar não funciona (o app é administrador e o Windows bloqueia arrastar do Explorer para ele).
+  **Layout:** labels longas da aba usam `AutoSize` + `Anchor` Left|Right dentro de `TableLayoutPanel` com coluna `Percent 100` (`Column()`);
+  sem a coluna em 100% o texto quebra a cada duas palavras.
   **Cópia bloqueada nunca usa a rota**, e bloquear uma cópia com rota **desliga a rota** (`BlockPath`): o firewall bloqueia a cópia,
   não o wireproxy. Rotas sem cópia aberta desligam sozinhas (`StopUnused`, a cada 15 s), exceto as ligadas no botão "Ligar".
   `StopAll` ao sair, no "Desinstalar" e no fim do `Program.Main`; `KillOrphans` ao iniciar. "Testar país" usa `cloudflare.com/cdn-cgi/trace`.

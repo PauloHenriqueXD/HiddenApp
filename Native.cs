@@ -115,8 +115,49 @@ internal static class Native
     const uint TOKEN_DUPLICATE = 0x0002;
     const uint TOKEN_ALL_FOR_PRIMARY = 0x018B; // QUERY | ASSIGN_PRIMARY | DUPLICATE | ADJUST_DEFAULT | ADJUST_SESSIONID
 
-    /// <summary>Abre um programa como usuário comum (não elevado). Retorna o PID ou 0 se falhar.</summary>
-    public static int StartUnelevated(string exePath, string args, string workingDir)
+    [DllImport("userenv.dll", SetLastError = true)]
+    static extern bool CreateEnvironmentBlock(out IntPtr env, IntPtr token, bool inherit);
+    [DllImport("userenv.dll", SetLastError = true)]
+    static extern bool DestroyEnvironmentBlock(IntPtr env);
+    const uint CREATE_UNICODE_ENVIRONMENT = 0x400;
+
+    /// <summary>Monta um bloco de ambiente (o do usuário + variáveis extras), para passar ao programa aberto.</summary>
+    static IntPtr BuildEnvironment(IntPtr token, IReadOnlyDictionary<string, string> extra)
+    {
+        var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (CreateEnvironmentBlock(out IntPtr block, token, false))
+        {
+            try
+            {
+                IntPtr ptr = block;
+                while (true)
+                {
+                    string? entry = Marshal.PtrToStringUni(ptr);
+                    if (string.IsNullOrEmpty(entry)) break;
+                    int eq = entry.IndexOf('=', 1); // variáveis como "=C:" começam com '='
+                    if (eq > 0) vars[entry[..eq]] = entry[(eq + 1)..];
+                    ptr += (entry.Length + 1) * 2;
+                }
+            }
+            finally { DestroyEnvironmentBlock(block); }
+        }
+        else
+        {
+            foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables())
+                vars[(string)e.Key] = e.Value as string ?? "";
+        }
+        foreach (var (k, v) in extra) vars[k] = v;
+        var sb = new StringBuilder();
+        foreach (var (k, v) in vars.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)) sb.Append(k).Append('=').Append(v).Append('\0');
+        sb.Append('\0');
+        return Marshal.StringToHGlobalUni(sb.ToString());
+    }
+
+    /// <summary>
+    /// Abre um programa como usuário comum (não elevado). Retorna o PID ou 0 se falhar.
+    /// <paramref name="extraEnv"/>: variáveis de ambiente a mais (ex.: proxy da aba Rotas).
+    /// </summary>
+    public static int StartUnelevated(string exePath, string args, string workingDir, IReadOnlyDictionary<string, string>? extraEnv = null)
     {
         IntPtr shell = GetShellWindow();
         if (shell == IntPtr.Zero) return 0;
@@ -132,10 +173,16 @@ internal static class Native
 
             var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>() };
             var cmd = new StringBuilder($"\"{exePath}\" {args}".TrimEnd());
-            if (!CreateProcessWithTokenW(primary, 0, exePath, cmd, 0, IntPtr.Zero, workingDir, ref si, out var pi)) return 0;
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-            return pi.dwProcessId;
+            IntPtr env = extraEnv is { Count: > 0 } ? BuildEnvironment(primary, extraEnv) : IntPtr.Zero;
+            try
+            {
+                uint flags = env != IntPtr.Zero ? CREATE_UNICODE_ENVIRONMENT : 0;
+                if (!CreateProcessWithTokenW(primary, 0, exePath, cmd, flags, env, workingDir, ref si, out var pi)) return 0;
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+                return pi.dwProcessId;
+            }
+            finally { if (env != IntPtr.Zero) Marshal.FreeHGlobal(env); }
         }
         finally
         {

@@ -726,5 +726,19 @@
  "A cópia usa a sua internet normal.": "副本使用你的正常网络。",
  "Fazer só um navegador sair por uma VPN (parecer de outro país) sem mexer no resto do PC, e medir o ping e o caminho até o servidor de um jogo.": "只让一个浏览器走 VPN（看起来位于其他国家）而不影响电脑其他部分，并测量到游戏服务器的延迟和路径。",
  "Rotas: importe uma VPN (.conf) para abrir um navegador por ela, ou meça o ping e o caminho até o servidor de um jogo.": "路由：导入 VPN（.conf）以通过它打开浏览器，或测量到游戏服务器的延迟和路径。",
- "A rota dela também foi desligada.": "它的路由也已关闭。"
+ "A rota dela também foi desligada.": "它的路由也已关闭。",
+ "VPN só para um programa": "仅限一个程序的 VPN",
+ "Faz um programa (ex.: um navegador) sair por uma VPN WireGuard sua e parecer estar em outro país, sem mexer no resto do PC: os outros programas continuam na sua internet normal.": "让一个程序（例如浏览器）通过你自己的 WireGuard VPN 连接，看起来位于其他国家，不影响电脑的其他部分：其他程序继续使用你的正常网络。",
+ "Abrir pela rota": "通过路由打开",
+ "Programa para abrir pela rota selecionada:": "通过所选路由打开的程序：",
+ "Abre a página de downloads do ProtonVPN (o plano grátis também baixa). Entre na conta, vá em WireGuard configuration, escolha um servidor grátis e baixe o .conf: o HiddenApp percebe o arquivo na pasta Downloads e oferece importar sozinho.": "打开 ProtonVPN 的下载页面（免费套餐也可以下载）。登录后进入 WireGuard configuration，选择一个免费服务器并下载 .conf：HiddenApp 会在下载文件夹中发现该文件并提示导入。",
+ "Abre uma cópia do programa escolhido saindo pela rota selecionada. Só essa cópia sai pela VPN; o original e o resto do PC continuam na sua internet. Depois de abrir, o HiddenApp confere se o programa obedeceu.": "通过所选路由打开所选程序的副本。只有这个副本走 VPN；原程序和电脑其他部分继续使用你的网络。打开后，HiddenApp 会检查程序是否遵循了路由。",
+ "Navegadores (Chrome, Edge, Brave, Opera, Vivaldi, Firefox) e programas feitos com Electron (Discord, Spotify...) sempre obedecem. Outros programas só se aceitarem proxy — jogos normalmente não aceitam.": "浏览器（Chrome、Edge、Brave、Opera、Vivaldi、Firefox）和基于 Electron 的程序（Discord、Spotify 等）总是遵循。其他程序只有在支持代理时才会遵循——游戏通常不支持。",
+ "Outro programa...": "其他程序...",
+ "Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy (jogos normalmente não aceitam e continuam na sua internet normal).\n\nO HiddenApp abre uma cópia e confere em alguns segundos se ele obedeceu. Continuar?": "该程序不是已知的浏览器。只有在它支持代理时才会通过路由连接（游戏通常不支持，会继续使用你的正常网络）。\n\nHiddenApp 会打开一个副本，并在几秒内检查它是否遵循。继续吗？",
+ "Abrimos a página de downloads do ProtonVPN no navegador. Para conseguir o arquivo grátis:\n\n1. Entre na sua conta (ou crie uma, é grátis).\n2. Em \"WireGuard configuration\", escolha Windows e um servidor gratuito (ex.: Holanda) e clique em Create/Download.\n3. Pronto: assim que o .conf chegar na pasta Downloads, o HiddenApp pergunta se quer importar.": "已在浏览器中打开 ProtonVPN 下载页面。获取免费文件的方法：\n\n1. 登录你的账号（或免费注册一个）。\n2. 在“WireGuard configuration”中选择 Windows 和一个免费服务器（例如荷兰），然后点击 Create/Download。\n3. 完成：.conf 一进入下载文件夹，HiddenApp 就会询问是否导入。",
+ "O arquivo \"{0}\" chegou na pasta Downloads. Importar como rota?": "文件“{0}”已进入下载文件夹。要导入为路由吗？",
+ "Este programa só sai pela rota se aceitar proxy (navegadores e programas Electron aceitam; jogos normalmente não). O HiddenApp confere depois de abrir e avisa.": "该程序只有在支持代理时才会通过路由连接（浏览器和 Electron 程序支持；游戏通常不支持）。HiddenApp 会在打开后检查并提示你。",
+ "{0} está saindo pela rota \"{1}\".": "{0} 正在通过路由“{1}”连接。",
+ "{0} abriu, mas está se conectando direto pela sua internet, sem passar pela rota \"{1}\". Ele não aceita proxy (é o caso de jogos e de muitos programas). A rota funciona com navegadores e programas que aceitam proxy.": "{0} 已打开，但它直接通过你的网络连接，没有经过路由“{1}”。它不支持代理（游戏和许多程序都是如此）。路由适用于浏览器和支持代理的程序。"
 }

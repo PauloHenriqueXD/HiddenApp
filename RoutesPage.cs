@@ -28,6 +28,7 @@ internal class RoutesPage : Panel
     };
     readonly Label _routeStatus = new() { AutoSize = true, Tag = "muted", Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, Theme.S(6), 0, Theme.S(6)) };
     readonly RoundButton _btnPower = new("Ligar", ButtonKind.Success);
+    readonly RoundButton _btnGetFree = RoundButton.IconTextButton(Theme.Glyph.Help, "Conseguir um .conf grátis", ButtonKind.Secondary);
     readonly RoundButton _btnTest = new("Testar país");
     readonly ComboBox _browser = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Dock = DockStyle.Fill };
     readonly System.Windows.Forms.Timer _idleTimer = new() { Interval = 15_000 };
@@ -108,6 +109,13 @@ internal class RoutesPage : Panel
         Text = text, AutoSize = true, Tag = "muted", Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 0, 0, Theme.S(8))
     };
 
+    // Título de passo (1., 2.) na cor de destaque
+    static Label Step(string text) => new()
+    {
+        Text = text, AutoSize = true, Tag = "step", Font = MainForm.BoldFont,
+        Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, Theme.S(4), 0, Theme.S(6))
+    };
+
     static TableLayoutPanel Column()
     {
         var t = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(0) };
@@ -117,13 +125,14 @@ internal class RoutesPage : Panel
 
     void BuildVpnCard()
     {
-        var intro = Muted("Faz um programa (ex.: um navegador) sair por uma VPN WireGuard sua e parecer estar em outro país, " +
-                          "sem mexer no resto do PC: os outros programas continuam na sua internet normal.");
+        var intro = Muted("Faz um programa parecer estar em outro país, sem mexer no resto do PC. São só dois passos:");
+        var step1 = Step("1. Pegue uma rota (é grátis)");
+        var step2 = Step("2. Escolha o programa e clique em Abrir pela rota");
 
         var btnImport = RoundButton.IconTextButton(Theme.Glyph.Add, "Importar .conf", ButtonKind.Success);
         var btnRename = RoundButton.IconButton(Theme.Glyph.Edit, "Renomear rota", ButtonKind.Secondary);
         var btnRemove = RoundButton.IconButton(Theme.Glyph.Delete, "Remover rota", ButtonKind.Danger);
-        var btnHelp = RoundButton.IconTextButton(Theme.Glyph.Help, "Conseguir um .conf grátis", ButtonKind.Secondary);
+        var btnHelp = _btnGetFree;
         btnImport.Margin = new Padding(0, 0, Theme.S(6), Theme.S(8));
         btnHelp.Margin = new Padding(0, 0, Theme.S(6), Theme.S(8));
         btnImport.Click += (_, _) => ImportRoute();
@@ -146,11 +155,10 @@ internal class RoutesPage : Panel
         _routeList.DoubleClick += (_, _) => TogglePower();
 
         var toolbar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
-        toolbar.Controls.AddRange(new Control[] { btnImport, btnRename, btnRemove, btnHelp });
+        toolbar.Controls.AddRange(new Control[] { btnHelp, btnImport, btnRename, btnRemove });
         var power = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.S(10)), WrapContents = false };
         power.Controls.AddRange(new Control[] { _btnPower, _btnTest });
 
-        var browserLabel = new Label { Text = "Programa para abrir pela rota selecionada:", AutoSize = true, Margin = new Padding(0, 0, 0, Theme.S(4)) };
         var browserRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
         browserRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         browserRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -162,20 +170,16 @@ internal class RoutesPage : Panel
         frame.Paint += (_, e) => { using var pen = new Pen(Theme.Current.Border); e.Graphics.DrawRectangle(pen, 0, 0, frame.Width - 1, frame.Height - 1); };
 
         var t = Column();
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < 8; i++)
+            t.RowStyles.Add(i == 3 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
         t.Controls.Add(intro, 0, 0);
-        t.Controls.Add(toolbar, 0, 1);
-        t.Controls.Add(frame, 0, 2);
-        t.Controls.Add(_routeStatus, 0, 3);
-        t.Controls.Add(power, 0, 4);
-        t.Controls.Add(browserLabel, 0, 5);
-        t.Controls.Add(browserRow, 0, 6);
+        t.Controls.Add(step1, 0, 1);
+        t.Controls.Add(toolbar, 0, 2);
+        t.Controls.Add(frame, 0, 3);
+        t.Controls.Add(_routeStatus, 0, 4);
+        t.Controls.Add(power, 0, 5);
+        t.Controls.Add(step2, 0, 6);
+        t.Controls.Add(browserRow, 0, 7);
         _vpnCard.Controls.Add(t);
 
         _tips.Set(btnImport, "Importar .conf",
@@ -184,8 +188,7 @@ internal class RoutesPage : Panel
         _tips.Set(btnRename, "Renomear rota", "Muda o nome da rota (ex.: Holanda, Europa).");
         _tips.Set(btnRemove, "Remover rota", "Apaga a rota e o arquivo dela. Cópias que saíam por ela voltam para a internet normal.");
         _tips.Set(btnHelp, "Conseguir um .conf grátis",
-            "Abre a página de downloads do ProtonVPN (o plano grátis também baixa). Entre na conta, vá em WireGuard configuration, " +
-            "escolha um servidor grátis e baixe o .conf: o HiddenApp percebe o arquivo na pasta Downloads e oferece importar sozinho.");
+            "Abre a página do ProtonVPN (grátis) e explica o que clicar. Quando o arquivo baixar, o HiddenApp cria a rota sozinho.");
         _tips.Set(_btnPower, "Ligar / desligar",
             "Liga ou desliga o túnel da rota selecionada. Normalmente não precisa: ele liga sozinho ao abrir o navegador e " +
             "desliga quando nenhuma cópia que usa a rota está aberta.");
@@ -204,7 +207,6 @@ internal class RoutesPage : Panel
                           "o atraso aparece: na sua casa, na operadora ou perto do servidor.");
 
         var btnRefresh = RoundButton.IconButton(Theme.Glyph.Refresh, "Atualizar programas", ButtonKind.Secondary);
-        btnRefresh.Margin = new Padding(Theme.S(6), 0, 0, 0);
         btnRefresh.Click += (_, _) => FillPrograms();
         _program.SelectedIndexChanged += (_, _) => FillServers();
         _program.DropDown += (_, _) => { if (_program.Items.Count == 0) FillPrograms(); };
@@ -219,8 +221,12 @@ internal class RoutesPage : Panel
         form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var lblProgram = new Label { Text = "Programa", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, Theme.S(8), Theme.S(6)) };
         var lblServer = new Label { Text = "Servidor", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, Theme.S(8), 0) };
+        _program.Dock = _server.Dock = DockStyle.None;
+        _program.Anchor = _server.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         _program.Margin = new Padding(0, 0, 0, Theme.S(6));
-        _server.Margin = new Padding(0);
+        _server.Margin = new Padding(0, Theme.S(2), 0, 0);
+        btnRefresh.Margin = new Padding(Theme.S(6), 0, 0, Theme.S(6));
+        lblServer.Margin = new Padding(0, Theme.S(2), Theme.S(8), 0);
         form.Controls.Add(lblProgram, 0, 0);
         form.Controls.Add(_program, 1, 0);
         form.Controls.Add(btnRefresh, 2, 0);
@@ -292,11 +298,13 @@ internal class RoutesPage : Panel
         _btnPower.Kind = on ? ButtonKind.Danger : ButtonKind.Success;
         _btnPower.Enabled = _btnTest.Enabled = r != null;
         _btnPower.Invalidate();
+        _btnGetFree.Kind = RouteManager.Routes.Count == 0 ? ButtonKind.Primary : ButtonKind.Secondary;
+        _btnGetFree.Invalidate();
 
         if (!RouteManager.EngineAvailable)
             _routeStatus.Text = L.T("Este HiddenApp foi compilado sem o componente de rotas (wireproxy). Use o executável publicado no GitHub.");
         else if (RouteManager.Routes.Count == 0)
-            _routeStatus.Text = L.T("Nenhuma rota ainda. Clique em \"Conseguir um .conf grátis\", baixe o arquivo e depois em \"Importar .conf\".");
+            _routeStatus.Text = L.T("Nenhuma rota ainda. Clique em \"Conseguir um .conf grátis\" e siga as instruções.");
         else if (r != null && !on && RouteManager.LastError(r.Id) is string err)
             _routeStatus.Text = L.T("A rota caiu:") + " " + (err.Length > 300 ? "…" + err[^300..] : err);
         else if (r?.LastTest is string test)
@@ -321,23 +329,57 @@ internal class RoutesPage : Panel
 
     void ImportFile(string file)
     {
-        string name = Path.GetFileNameWithoutExtension(file);
-        using (var ask = new TextPromptDialog("Nome da rota", "Como chamar esta rota? (ex.: Holanda, Europa)", name))
-        {
-            if (ask.ShowDialog(FindForm()) != DialogResult.OK) return;
-            name = ask.Value;
-        }
+        RouteInfo r;
         try
         {
-            var r = RouteManager.Import(file, name);
-            RefreshRoutes();
-            _routeList.SelectedItem = r;
-            StatusMessage?.Invoke(L.F("Rota \"{0}\" adicionada. Use \"Testar país\" para conferir.", r.Name));
+            r = RouteManager.Import(file, Path.GetFileNameWithoutExtension(file));
         }
         catch (Exception ex)
         {
             Msg.Show(ex.Message, "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
         }
+        RefreshRoutes();
+        _routeList.SelectedItem = r;
+        BringAppToFront();
+        _ = NameByCountryAsync(r);
+    }
+
+    /// <summary>Testa a rota recém-importada e troca o nome do arquivo (ex.: "wg-MX-FREE-11") pelo país ("México").</summary>
+    async Task NameByCountryAsync(RouteInfo r)
+    {
+        string fileName = r.Name;
+        _routeStatus.Text = L.T("Rota adicionada. Conferindo de qual país ela sai...");
+        _btnTest.Enabled = false;
+        try
+        {
+            var (_, country) = await RouteManager.TestAsync(r);
+            if (r.Name == fileName && !string.IsNullOrWhiteSpace(country))
+            {
+                string name = country;
+                for (int n = 2; RouteManager.Routes.Any(o => o != r && o.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); n++)
+                    name = $"{country} {n}";
+                RouteManager.Rename(r, name);
+            }
+            StatusMessage?.Invoke(L.F("Pronto! Rota \"{0}\" funcionando. Agora escolha o programa (passo 2) e clique em Abrir pela rota.", r.Name));
+            Msg.Show(L.F("Pronto! A rota \"{0}\" está funcionando.\n\nAgora é só o passo 2: escolha o programa embaixo e clique em \"Abrir pela rota\".", r.Name),
+                "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            Msg.Show(L.T("A rota foi adicionada, mas não conseguiu conectar:") + "\n" + (ex.InnerException?.Message ?? ex.Message) +
+                     "\n\n" + L.T("Tente baixar o arquivo de outro servidor grátis."),
+                "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally { _btnTest.Enabled = true; UpdateRouteButtons(); }
+    }
+
+    void BringAppToFront()
+    {
+        if (FindForm() is not Form f) return;
+        if (!f.Visible) f.Show();
+        if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal;
+        f.Activate();
     }
 
     // ---------- .conf grátis: abre o ProtonVPN e percebe o arquivo baixado ----------
@@ -349,13 +391,14 @@ internal class RoutesPage : Panel
 
     void GetFreeConf()
     {
-        UpdateManager.OpenUrl("https://account.protonvpn.com/downloads");
+        if (Msg.Show("Vamos abrir o site do ProtonVPN (VPN grátis). Lá:\n\n" +
+                     "1. Entre na sua conta ou crie uma (grátis, só precisa de e-mail).\n" +
+                     "2. Desça até \"WireGuard configuration\".\n" +
+                     "3. Escolha \"Windows\", depois um servidor grátis (Free) e clique em \"Create\" e em \"Download\".\n\n" +
+                     "Só isso. Quando o arquivo baixar, o HiddenApp cria a rota sozinho e volta para cá.",
+                "HiddenApp", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
         WatchDownloads();
-        Msg.Show("Abrimos a página de downloads do ProtonVPN no navegador. Para conseguir o arquivo grátis:\n\n" +
-                 "1. Entre na sua conta (ou crie uma, é grátis).\n" +
-                 "2. Em \"WireGuard configuration\", escolha Windows e um servidor gratuito (ex.: Holanda) e clique em Create/Download.\n" +
-                 "3. Pronto: assim que o .conf chegar na pasta Downloads, o HiddenApp pergunta se quer importar.",
-            "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        UpdateManager.OpenUrl("https://account.protonvpn.com/downloads");
     }
 
     void WatchDownloads()
@@ -388,9 +431,7 @@ internal class RoutesPage : Panel
             await Task.Delay(1500); // espera o navegador terminar de gravar
             try { if (!File.ReadAllText(path).Contains("[Interface]")) return; } catch { return; }
             StopWatching(null, EventArgs.Empty);
-            if (Msg.Show(L.F("O arquivo \"{0}\" chegou na pasta Downloads. Importar como rota?", Path.GetFileName(path)),
-                    "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                ImportFile(path);
+            ImportFile(path);
         });
     }
 
@@ -489,11 +530,15 @@ internal class RoutesPage : Panel
 
     void OpenBrowser()
     {
-        if (SelectedRoute is not RouteInfo r)
+        if (RouteManager.Routes.Count == 0)
         {
-            Msg.Show("Cadastre e selecione uma rota primeiro (\"Importar .conf\").", "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (Msg.Show("Primeiro é preciso pegar uma rota (passo 1). Fazer isso agora?", "HiddenApp",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                GetFreeConf();
             return;
         }
+        if (SelectedRoute == null) _routeList.SelectedIndex = 0;
+        if (SelectedRoute is not RouteInfo r) return;
         if (_browser.SelectedItem is not BrowserItem b) return;
         string path = b.Path;
         if (path.Length == 0)
@@ -909,7 +954,7 @@ internal class RoutesPage : Panel
             {
                 case TextBox or ComboBox: c.BackColor = p.Surface2; c.ForeColor = p.Text; break;
                 case ListBox: c.BackColor = p.Surface; c.ForeColor = p.Text; break;
-                case Label l: l.ForeColor = (l.Tag as string) == "muted" ? p.Muted : p.Text; break;
+                case Label l: l.ForeColor = (l.Tag as string) switch { "muted" => p.Muted, "step" => p.Accent, _ => p.Text }; break;
                 case Panel or TableLayoutPanel or FlowLayoutPanel when c is not Card: c.BackColor = p.Surface; break;
             }
             ThemeChildren(c, p);

@@ -215,7 +215,9 @@ internal class RoutesPage : Panel
         _btnTrace.Click += async (_, _) => await TraceAsync();
         _btnPing.Margin = _btnTrace.Margin = new Padding(0, 0, Theme.S(6), 0);
 
-        var form = new TableLayoutPanel { ColumnCount = 3, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+        var form = new TableLayoutPanel { ColumnCount = 3, RowCount = 2, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.S(8)) };
+        form.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        form.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -223,10 +225,10 @@ internal class RoutesPage : Panel
         var lblServer = new Label { Text = "Servidor", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, Theme.S(8), 0) };
         _program.Dock = _server.Dock = DockStyle.None;
         _program.Anchor = _server.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        _program.Margin = new Padding(0, 0, 0, Theme.S(6));
-        _server.Margin = new Padding(0, Theme.S(2), 0, 0);
-        btnRefresh.Margin = new Padding(Theme.S(6), 0, 0, Theme.S(6));
-        lblServer.Margin = new Padding(0, Theme.S(2), Theme.S(8), 0);
+        _program.Margin = _server.Margin = new Padding(0);
+        btnRefresh.Margin = new Padding(Theme.S(6), 0, 0, 0);
+        btnRefresh.Anchor = AnchorStyles.None;
+        lblProgram.Margin = lblServer.Margin = new Padding(0, 0, Theme.S(8), 0);
         form.Controls.Add(lblProgram, 0, 0);
         form.Controls.Add(_program, 1, 0);
         form.Controls.Add(btnRefresh, 2, 0);
@@ -243,7 +245,7 @@ internal class RoutesPage : Panel
 
         var t = Column();
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        t.RowStyles.Add(new RowStyle(SizeType.Absolute, Theme.S(92))); // Programa + Servidor (com folga para a ComboBox editável)
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         t.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
@@ -505,6 +507,15 @@ internal class RoutesPage : Panel
         foreach (var (name, paths) in candidates)
             if (paths.FirstOrDefault(File.Exists) is string path && seen.Add(path)) _browser.Items.Add(new BrowserItem(path, name));
 
+        // Discord (e versões PTB/Canary) fixos na lista quando instalados, abertos ou não
+        foreach (var (name, folder) in new[] { ("Discord", "Discord"), ("Discord PTB", "DiscordPTB"), ("Discord Canary", "DiscordCanary") })
+        {
+            string launcher = Path.Combine(local, folder, folder + ".exe");
+            if (!File.Exists(launcher)) continue;
+            string real = RouteManager.ResolveLauncher(launcher); // a janela aberta é do .exe da pasta app-*
+            if (seen.Add(real)) { seen.Add(launcher); _browser.Items.Add(new BrowserItem(real, name)); }
+        }
+
         // Programas abertos agora (um por .exe), menos o próprio HiddenApp, cópias e programas do Windows
         string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + Path.DirectorySeparatorChar;
         var open = new List<BrowserItem>();
@@ -564,17 +575,17 @@ internal class RoutesPage : Panel
     {
         path = RouteManager.ResolveLauncher(path); // ex.: Discord\Discord.exe → Discord\app-1.0.x\Discord.exe
         string name = Path.GetFileNameWithoutExtension(path);
-        if (!RouteManager.KnownToWork(path) &&
+        bool discord = RouteManager.IsDiscord(path);
+        if (!discord && !RouteManager.KnownToWork(path) &&
             Msg.Show("Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy " +
                      "(jogos normalmente não aceitam e continuam na sua internet normal).\n\n" +
                      "O HiddenApp abre o programa e confere em alguns segundos se ele obedeceu. Continuar?",
                 "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
-        if (RouteManager.IsDiscord(path) &&
-            Msg.Show("O atualizador do Discord não funciona por proxy e travaria em \"Update failed\". Enquanto o Discord estiver " +
-                     "aberto pela rota, o HiddenApp pausa as atualizações automáticas dele (opção do próprio Discord) e devolve " +
-                     "como estava quando ele fechar.\n\n" +
+        if (discord &&
+            Msg.Show("O Discord vai ser fechado (se estiver aberto) e aberto de novo já saindo pela rota.\n\n" +
+                     "Enquanto ele estiver pela rota, as atualizações automáticas dele ficam pausadas (voltam ao normal quando ele fechar). " +
                      "Chamadas de voz podem continuar saindo pela sua internet normal. Continuar?",
                 "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
             return;
@@ -582,7 +593,7 @@ internal class RoutesPage : Panel
         var pids = WindowEnumerator.GetPidsForExe(path);
         if (pids.Count > 0)
         {
-            if (Msg.Show(L.F("{0} já está aberto. Para ele sair pela rota, o HiddenApp precisa fechá-lo e abrir de novo.\n\n" +
+            if (!discord && Msg.Show(L.F("{0} já está aberto. Para ele sair pela rota, o HiddenApp precisa fechá-lo e abrir de novo.\n\n" +
                              "Salve o que estiver fazendo nele antes. Fechar e reabrir agora?", name),
                     "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;

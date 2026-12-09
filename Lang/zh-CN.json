@@ -736,7 +736,6 @@
  "Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy (jogos normalmente não aceitam e continuam na sua internet normal).\n\nO HiddenApp abre o programa e confere em alguns segundos se ele obedeceu. Continuar?": "该程序不是已知的浏览器。只有在它支持代理时才会通过路由连接（游戏通常不支持，会继续使用你的正常网络）。\n\nHiddenApp 会打开该程序，并在几秒内检查它是否遵循。继续吗？",
  "{0} já está aberto. Para ele sair pela rota, o HiddenApp precisa fechá-lo e abrir de novo.\n\nSalve o que estiver fazendo nele antes. Fechar e reabrir agora?": "{0} 已经打开。要通过路由连接，HiddenApp 需要将其关闭并重新打开。\n\n请先保存你在其中的工作。现在关闭并重新打开吗？",
  "Abrindo {0} pela rota \"{1}\"...": "正在通过路由“{1}”打开 {0}...",
- "O atualizador do Discord não funciona por proxy e travaria em \"Update failed\". Enquanto o Discord estiver aberto pela rota, o HiddenApp pausa as atualizações automáticas dele (opção do próprio Discord) e devolve como estava quando ele fechar.\n\nChamadas de voz podem continuar saindo pela sua internet normal. Continuar?": "Discord 的更新程序无法通过代理工作，会卡在“Update failed”。在 Discord 通过路由打开期间，HiddenApp 会暂停它的自动更新（Discord 自带的选项），并在它关闭时恢复原状。\n\n语音通话可能仍然通过你的正常网络。继续吗？",
  "Faz um programa parecer estar em outro país, sem mexer no resto do PC. São só dois passos:": "让某个程序看起来像在另一个国家，而不影响电脑上的其他部分。只需两步：",
  "1. Pegue uma rota (é grátis)": "1. 获取一条线路（免费）",
  "2. Escolha o programa e clique em Abrir pela rota": "2. 选择程序，然后点击“通过线路打开”",
@@ -748,5 +747,6 @@
  "A rota foi adicionada, mas não conseguiu conectar:": "线路已添加，但无法连接：",
  "Tente baixar o arquivo de outro servidor grátis.": "请尝试下载另一个免费服务器的文件。",
  "Vamos abrir o site do ProtonVPN (VPN grátis). Lá:\n\n1. Entre na sua conta ou crie uma (grátis, só precisa de e-mail).\n2. Desça até \"WireGuard configuration\".\n3. Escolha \"Windows\", depois um servidor grátis (Free) e clique em \"Create\" e em \"Download\".\n\nSó isso. Quando o arquivo baixar, o HiddenApp cria a rota sozinho e volta para cá.": "我们将打开 ProtonVPN 网站（免费 VPN）。在那里：\n\n1. 登录或创建账户（免费，只需要电子邮箱）。\n2. 向下滚动到“WireGuard configuration”。\n3. 选择“Windows”，然后选一个免费服务器（Free），点击“Create”和“Download”。\n\n就这样。文件下载后，HiddenApp 会自动创建线路并回到这里。",
- "Primeiro é preciso pegar uma rota (passo 1). Fazer isso agora?": "首先需要获取一条线路（第 1 步）。现在就去吗？"
+ "Primeiro é preciso pegar uma rota (passo 1). Fazer isso agora?": "首先需要获取一条线路（第 1 步）。现在就去吗？",
+ "O Discord vai ser fechado (se estiver aberto) e aberto de novo já saindo pela rota.\n\nEnquanto ele estiver pela rota, as atualizações automáticas dele ficam pausadas (voltam ao normal quando ele fechar). Chamadas de voz podem continuar saindo pela sua internet normal. Continuar?": "Discord 将被关闭（如果已打开），并重新打开，直接通过该线路上网。\n\n在使用线路期间，它的自动更新会暂停（关闭后恢复正常）。语音通话可能仍通过你的普通网络。继续吗？"
 }

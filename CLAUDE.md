@@ -33,6 +33,7 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 | (abas) | `MainForm` tem a barra de abas (`TabButton`) e alterna entre `_body` (Internet) e `_autoClick` |
 | `MainForm.cs` | Janela principal: montagem da UI, listas owner-draw, bandeja, ações |
 | `CloneDialog.cs` | Diálogo "Abrir cópia bloqueável" (nova cópia ou existente, nome, argumentos) |
+| `ClonesDialog.cs` | Janela "Gerenciar cópias": todas as cópias, abrir/renomear/abrir pasta/apagar, "Apagar as que sobram" |
 | `FirewallManager.cs` | Cria/remove regras via `netsh`; guarda a lista de bloqueados |
 | `CloneManager.cs` | Cópias numeradas com hard links em `X:\HiddenAppClones\`, metadados (nome/args), abertura e limpeza |
 | `WindowEnumerator.cs` | Lista janelas (estilo Alt+Tab), resolve processo/caminho, PIDs por .exe |
@@ -105,6 +106,13 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   tem pasta, bloqueio e perfil (`_HiddenAppData`) próprios. Nome e argumentos ficam em `_HiddenApp.json`
   dentro da pasta da cópia; "Abrir" (favoritos) reutiliza esses argumentos — sem eles, navegadores
   repassariam a janela para o original.
+- **Reaproveitar cópias:** o `CloneDialog` já vem com a primeira cópia **sem nome, fechada e fora dos favoritos**
+  (`CloneManager.FindFree`; "em uso" = algum processo rodando de dentro da pasta, `RunningPaths`/`IsInUse`). Só pré-seleciona
+  "Nova cópia" se nenhuma servir. Cópias com nome/favoritas são "identidades" com perfil próprio e não entram nessa escolha.
+  `NextNumber` usa o menor número livre. `_HiddenApp.json` agora guarda também `Source` (caminho do original).
+- **Gerenciar cópias** (`ClonesDialog`, botão na lista de bloqueados): lista `CloneManager.ListAllClones()` de todos os discos.
+  Apagar passa por `MainForm.DeleteCloneEntries`: pula as abertas, tira as regras **antes** de apagar a pasta, devolve o
+  bloqueio se a exclusão falhar e remove favoritos/teclas de internet que apontavam para dentro da cópia.
 - **Bloquear uma cópia bloqueia todos os `.exe` da pasta da cópia** (`FirewallManager.TargetsFor`),
   porque muitos apps usam launcher + outro executável. Ao apagar cópias, as regras precisam ser
   removidas **antes** de apagar a pasta (depois não dá para listar os .exe).
@@ -246,7 +254,8 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
    "Firewall do Windows com Segurança Avançada". Liberar → volta a funcionar.
 3. Abrir cópia bloqueável do Chrome → nova janela sem internet, a original continua com internet.
    Abrir uma segunda cópia (nome "Pessoal", sem bloquear) → as duas cópias têm bloqueio independente.
-4. Apagar cópias com a cópia fechada → pasta `HiddenAppClones` some e regras são removidas.
+4. "Gerenciar cópias" → apagar uma cópia fechada e bloqueada → pasta some e regras são removidas; cópia aberta não é apagada.
+   Abrir cópia de novo com cópias sem nome fechadas → reaproveita a de menor número (não cria outra).
 5. Fechar no "X" → app continua na bandeja; menu da bandeja funciona; "Sair" encerra.
 6. Alternar tema escuro/claro → toda a janela, barra de título e menu da bandeja mudam.
 7. Ativar "Iniciar com o Windows" → reiniciar/fazer logon → app abre só na bandeja, sem UAC.

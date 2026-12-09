@@ -79,9 +79,9 @@ public class MainForm : Form
 
     static readonly Font HeaderFont = new("Segoe UI Semibold", 8.5f);
     static readonly Font RowFont = new("Segoe UI", 9.5f);
-    static readonly Font BoldFont = new("Segoe UI Semibold", 9.5f);
-    static readonly Font PillFont = new("Segoe UI Semibold", 8f);
-    static readonly Font SmallFont = new("Segoe UI", 8.5f);
+    internal static readonly Font BoldFont = new("Segoe UI Semibold", 9.5f);
+    internal static readonly Font PillFont = new("Segoe UI Semibold", 8f);
+    internal static readonly Font SmallFont = new("Segoe UI", 8.5f);
 
     record RowData(WindowInfo Window, string Status, bool IsClone, string? CloneLabel);
 
@@ -331,7 +331,7 @@ public class MainForm : Form
 
         var btnUnblockSel = RoundButton.IconButton(Theme.Glyph.Unlock, "Liberar selecionado", ButtonKind.Success);
         var btnUnblockAll = RoundButton.IconButton(Theme.Glyph.SelectAll, "Liberar todos", ButtonKind.Secondary);
-        var btnDeleteClones = RoundButton.IconButton(Theme.Glyph.Delete, "Apagar cópias", ButtonKind.Danger);
+        var btnManageClones = RoundButton.IconButton(Theme.Glyph.Copy, "Gerenciar cópias", ButtonKind.Secondary);
         btnUnblockSel.Click += (_, _) =>
         {
             if (_blockedList.SelectedItem is string path)
@@ -340,16 +340,16 @@ public class MainForm : Form
             }
         };
         btnUnblockAll.Click += (_, _) => UnblockAll();
-        btnDeleteClones.Click += (_, _) => DeleteClones();
+        btnManageClones.Click += (_, _) => ManageClones();
 
         _tips.Set(btnUnblockSel, "Liberar selecionado", "Devolve a internet ao programa selecionado nesta lista.");
         _tips.Set(btnUnblockAll, "Liberar todos", "Devolve a internet a todos os programas bloqueados de uma vez.");
-        _tips.Set(btnDeleteClones, "Apagar cópias",
-            "Apaga as cópias criadas pelo HiddenApp. Os programas originais não são afetados. " +
-            "Cópias que estiverem abertas não são apagadas.");
+        _tips.Set(btnManageClones, "Gerenciar cópias",
+            "Mostra todas as cópias bloqueáveis (abertas, fechadas, com nome, favoritas) para abrir, renomear ou apagar. " +
+            "Tem um botão para apagar de uma vez as que só estão sobrando. Os programas originais não são afetados.");
 
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 4) };
-        toolbar.Controls.AddRange(new Control[] { btnUnblockSel, btnUnblockAll, btnDeleteClones });
+        toolbar.Controls.AddRange(new Control[] { btnUnblockSel, btnUnblockAll, btnManageClones });
 
         var menu = new ContextMenuStrip();
         menu.Opening += (_, e) =>
@@ -1289,7 +1289,7 @@ public class MainForm : Form
         }
     }
 
-    static void DrawPill(Graphics g, string text, Color color, Color bg, int x, Rectangle cell)
+    internal static void DrawPill(Graphics g, string text, Color color, Color bg, int x, Rectangle cell)
     {
         text = L.T(text);
         var size = TextRenderer.MeasureText(text, PillFont);
@@ -1527,7 +1527,7 @@ public class MainForm : Form
         string? initial = program ?? SelectedWindow?.ExePath;
         if (CloneManager.IsClone(initial)) initial = null;
 
-        using var dlg = new CloneDialog(initial);
+        using var dlg = new CloneDialog(initial, IsFavorite);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         string exe = dlg.ExePath, args = dlg.Arguments, copyName = dlg.CopyName;
         int copyNumber = dlg.CopyNumber;
@@ -1549,7 +1549,7 @@ public class MainForm : Form
 
             var progress = new Progress<string>(SetStatus);
             var res = await Task.Run(() => CloneManager.CreateOrUpdate(exe, copyNumber, progress));
-            CloneManager.SaveMeta(res.CloneExe, copyName, args);
+            CloneManager.SaveMeta(res.CloneExe, copyName, args, exe);
 
             if (startBlocked)
             {
@@ -1590,25 +1590,61 @@ public class MainForm : Form
         }
     }
 
-    void DeleteClones()
+    void ManageClones()
     {
-        if (Msg.Show("Apagar todas as cópias criadas pelo HiddenApp?\n\n" +
-                            "Os programas originais NÃO são afetados. Feche as cópias abertas antes.",
-                            "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-
-        // Tira as regras antes de apagar (depois de apagada não dá para listar os .exe da pasta)
-        var blockedClones = FirewallManager.Blocked.Where(CloneManager.IsClone).ToList();
-        foreach (var path in blockedClones) FirewallManager.Unblock(path);
-
-        var (deleted, inUse) = CloneManager.DeleteAllClones();
-
-        // Cópias que não puderam ser apagadas (ainda abertas) voltam a ficar bloqueadas
-        foreach (var path in blockedClones.Where(File.Exists))
-            FirewallManager.Block(path);
-        SetStatus(inUse == 0
-            ? $"{deleted} cópia(s) apagada(s)."
-            : $"{deleted} cópia(s) apagada(s); {inUse} não puderam ser apagadas (ainda abertas?).");
+        using var dlg = new ClonesDialog(IsFavorite, DeleteCloneEntries, LaunchProgram);
+        dlg.ShowDialog(this);
         RefreshAll();
+    }
+
+    /// <summary>
+    /// Apaga cópias com segurança: pula as abertas, tira as regras de firewall antes (depois de apagada não dá
+    /// para listar os .exe da pasta) e remove favoritos e teclas de internet que apontavam para elas.
+    /// </summary>
+    (int deleted, int failed) DeleteCloneEntries(IReadOnlyList<CloneManager.AnyClone> clones)
+    {
+        int deleted = 0, failed = 0;
+        bool favoritesChanged = false;
+        var running = CloneManager.RunningPaths();
+        UseWaitCursor = true;
+        try
+        {
+            foreach (var c in clones)
+            {
+                if (CloneManager.IsInUse(c.Dir, running)) { failed++; continue; }
+                string prefix = c.Dir + Path.DirectorySeparatorChar;
+                bool Inside(string path) => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+
+                var blocked = FirewallManager.Blocked.Where(Inside).ToList();
+                foreach (var b in blocked) FirewallManager.Unblock(b);
+
+                if (!CloneManager.DeleteClone(c.Dir))
+                {
+                    foreach (var b in blocked.Where(File.Exists)) FirewallManager.Block(b); // não apagou: volta o bloqueio
+                    failed++;
+                    continue;
+                }
+                deleted++;
+                if (_settings.Favorites.RemoveAll(Inside) > 0) favoritesChanged = true;
+                foreach (var k in _settings.FavoriteHotkeys.Keys.Where(Inside).ToList())
+                {
+                    _settings.FavoriteHotkeys.Remove(k);
+                    favoritesChanged = true;
+                }
+            }
+        }
+        finally { UseWaitCursor = false; }
+
+        if (favoritesChanged)
+        {
+            _settings.Save();
+            RegisterFavoriteHotkeys(showErrors: false);
+        }
+        SetStatus(failed == 0
+            ? L.F("{0} cópias apagadas.", deleted)
+            : L.F("{0} cópias apagadas; {1} não puderam ser apagadas (estão abertas ou com arquivos em uso).", deleted, failed));
+        RefreshAll();
+        return (deleted, failed);
     }
 
     // ---------- "Selecionar manualmente": clica no botão e depois clica na janela desejada ----------

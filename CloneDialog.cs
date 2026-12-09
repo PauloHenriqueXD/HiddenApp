@@ -1,4 +1,4 @@
-namespace HiddenApp;
+﻿namespace HiddenApp;
 
 /// <summary>
 /// Janela para escolher o programa, qual cópia abrir (nova ou existente), o nome da cópia,
@@ -12,11 +12,14 @@ public class CloneDialog : Form
     readonly TextBox _args = new() { Width = Theme.S(570), BorderStyle = BorderStyle.FixedSingle };
     readonly ToggleSwitch _startBlocked = new("Abrir a cópia já sem internet") { Checked = true, Margin = new Padding(0, Theme.S(12), 0, Theme.S(4)) };
 
+    readonly Label _copyHint = new() { AutoSize = true, Margin = new Padding(0, Theme.S(4), 0, 0) };
+    readonly Func<string, bool> _isFavorite;
+
     string _lastExe = "";
     string _lastSuggestedArgs = "";
 
     /// <summary>Item da lista "Qual cópia": nova ou uma existente.</summary>
-    sealed record CopyChoice(int Number, bool IsNew, string Text, string Label, string Args)
+    sealed record CopyChoice(int Number, bool IsNew, string Text, string Label, string Args, bool InUse = false)
     {
         public override string ToString() => Text;
     }
@@ -28,8 +31,9 @@ public class CloneDialog : Form
     /// <summary>Número da cópia escolhida (nova ou existente).</summary>
     public int CopyNumber => (_copy.SelectedItem as CopyChoice)?.Number ?? 0;
 
-    public CloneDialog(string? initialExe)
+    public CloneDialog(string? initialExe, Func<string, bool>? isFavorite = null)
     {
+        _isFavorite = isFavorite ?? (_ => false);
         var p = Theme.Current;
         Text = "Abrir cópia bloqueável";
         Icon = Theme.AppIcon;
@@ -113,6 +117,9 @@ public class CloneDialog : Form
         layout.Controls.Add(exeRow);
         layout.Controls.Add(FieldLabel("Qual cópia abrir"));
         layout.Controls.Add(_copy);
+        _copyHint.MaximumSize = new Size(Theme.S(570), 0);
+        _copyHint.ForeColor = p.Muted;
+        layout.Controls.Add(_copyHint);
         layout.Controls.Add(FieldLabel("Nome da cópia (opcional)"));
         layout.Controls.Add(_name);
         layout.Controls.Add(Hint("Ajuda a diferenciar as cópias na lista. Sem nome, ela aparece como \"Cópia 1\", \"Cópia 2\"..."));
@@ -142,16 +149,25 @@ public class CloneDialog : Form
         _copy.Enabled = true;
 
         var existing = CloneManager.ListClones(exe);
-        int next = existing.Count == 0 ? 1 : existing.Max(c => c.Number) + 1;
+        var running = CloneManager.RunningPaths();
+        int next = CloneManager.NextNumber(existing);
         _copy.Items.Add(new CopyChoice(next, true, L.F("Nova cópia ({0})", CloneManager.DefaultLabel(next)), "", ""));
         foreach (var c in existing)
         {
-            string state = c.IsBlocked ? "sem internet" : "com internet";
-            bool unnamed = c.Label == CloneManager.DefaultLabel(c.Number);
+            bool inUse = CloneManager.IsInUse(c.Dir, running);
+            string state = L.T(c.IsBlocked ? "sem internet" : "com internet") + (inUse ? "  ·  " + L.T("aberta") : "");
+            bool unnamed = CloneManager.IsUnnamed(c);
             string label = unnamed ? c.Label : $"{c.Label} ({CloneManager.DefaultLabel(c.Number)})";
-            _copy.Items.Add(new CopyChoice(c.Number, false, $"{label}  ·  {L.T(state)}", unnamed ? "" : c.Label, c.Args));
+            _copy.Items.Add(new CopyChoice(c.Number, false, $"{label}  ·  {state}", unnamed ? "" : c.Label, c.Args, inUse));
         }
-        _copy.SelectedIndex = 0;
+
+        // Reaproveita uma cópia fechada e sem nome em vez de criar outra (só cria quando todas estão em uso)
+        var free = CloneManager.FindFree(existing, running, _isFavorite);
+        int index = 0;
+        if (free != null)
+            for (int i = 1; i < _copy.Items.Count; i++)
+                if (_copy.Items[i] is CopyChoice cc && !cc.IsNew && cc.Number == free.Number) { index = i; break; }
+        _copy.SelectedIndex = index;
     }
 
     /// <summary>Preenche nome e argumentos conforme a cópia escolhida.</summary>
@@ -159,6 +175,12 @@ public class CloneDialog : Form
     {
         if (_copy.SelectedItem is not CopyChoice choice) return;
         _name.Text = choice.Label;
+        _copyHint.ForeColor = choice.InUse ? Theme.Current.Favorite : Theme.Current.Muted;
+        _copyHint.Text = choice.InUse
+            ? L.T("Essa cópia já está aberta. Muitos programas só trazem a janela que já existe; para outra janela, escolha uma cópia fechada ou \"Nova cópia\".")
+            : choice.IsNew
+                ? L.T("Cria mais uma cópia. Cópias fechadas e sem nome são reaproveitadas sozinhas: \"Nova cópia\" só vem escolhida quando todas estão abertas.")
+                : L.T("Reaproveitando uma cópia que já existe e está fechada (com o mesmo bloqueio e perfil de antes).");
 
         // Só troca os argumentos se o usuário não tiver digitado algo próprio
         bool userEdited = _args.Text.Length > 0 && _args.Text != _lastSuggestedArgs;

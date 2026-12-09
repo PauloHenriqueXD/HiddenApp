@@ -5,6 +5,13 @@ Todas as mudanças relevantes do HiddenApp ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Novidades
+- **Cópias reaproveitadas:** ao abrir uma cópia bloqueável, o HiddenApp escolhe sozinho uma cópia que já existe, está fechada e não tem nome. Só cria uma nova quando todas estão abertas. Cópias com nome ou favoritas (perfil próprio) nunca são usadas sem você escolher.
+- **Gerenciar cópias:** novo botão na lista de bloqueados (no lugar de "Apagar cópias") que mostra todas as cópias de todos os programas — com/sem internet, abertas, favoritas — para abrir, renomear, abrir a pasta ou apagar. "Apagar as que sobram" remove de uma vez as cópias fechadas, sem nome e fora dos favoritos.
+- Números de cópias apagadas voltam a ser usados (sem pular para "Cópia 41").
+
 ## [2.7.0] - 2026-12-08
 
 ### Novidades

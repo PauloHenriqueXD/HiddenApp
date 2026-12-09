@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -36,6 +36,16 @@ internal static class CloneManager
     {
         public string? Label { get; set; }
         public string? Args { get; set; }
+        /// <summary>Caminho do programa original (cópias antigas não têm).</summary>
+        public string? Source { get; set; }
+    }
+
+    /// <summary>Uma cópia de qualquer programa, para a janela "Gerenciar cópias".</summary>
+    public record AnyClone(string Dir, int Number, string ExePath, string Label, bool Named, string? Source, bool InUse)
+    {
+        public bool IsBlocked => FirewallManager.IsBlocked(ExePath);
+        /// <summary>Nome do programa sem o .exe (ex.: "chrome").</summary>
+        public string ProgramName => Path.GetFileNameWithoutExtension(ExePath);
     }
 
     static readonly Regex CloneFolderRegex = new(@"_[0-9A-F]{8}(?:_(\d+))?$", RegexOptions.IgnoreCase);
@@ -95,11 +105,88 @@ internal static class CloneManager
         return list.OrderBy(c => c.Number).ToList();
     }
 
-    /// <summary>Próximo número livre para uma cópia nova.</summary>
-    public static int NextNumber(string exePath)
+    /// <summary>Menor número livre para uma cópia nova (reaproveita os números de cópias apagadas).</summary>
+    public static int NextNumber(string exePath) => NextNumber(ListClones(exePath));
+
+    public static int NextNumber(IEnumerable<CloneEntry> existing)
     {
-        var existing = ListClones(exePath);
-        return existing.Count == 0 ? 1 : existing.Max(c => c.Number) + 1;
+        var used = existing.Select(c => c.Number).ToHashSet();
+        int n = 1;
+        while (used.Contains(n)) n++;
+        return n;
+    }
+
+    /// <summary>Caminhos dos .exe de todos os processos abertos (para saber quais cópias estão em uso).</summary>
+    public static List<string> RunningPaths()
+    {
+        var running = new List<string>();
+        foreach (var p in Process.GetProcesses())
+        {
+            try { var path = Native.GetProcessPath((uint)p.Id); if (path != null) running.Add(path); }
+            catch { }
+            finally { p.Dispose(); }
+        }
+        return running;
+    }
+
+    /// <summary>Algum programa aberto está rodando de dentro desta pasta de cópia?</summary>
+    public static bool IsInUse(string cloneDir, IEnumerable<string> running) =>
+        running.Any(r => r.StartsWith(cloneDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Cópia "sem nome" (o usuário não deu nome), que pode ser reaproveitada por qualquer um.</summary>
+    public static bool IsUnnamed(CloneEntry c) => c.Label == DefaultLabel(c.Number);
+
+    /// <summary>
+    /// Primeira cópia que pode ser reaproveitada: sem nome, fechada e fora dos favoritos.
+    /// Cópias com nome ou favoritas são "identidades" do usuário (perfil próprio) e não são reaproveitadas sozinhas.
+    /// </summary>
+    public static CloneEntry? FindFree(IEnumerable<CloneEntry> existing, IEnumerable<string> running, Func<string, bool> isFavorite) =>
+        existing.Where(c => IsUnnamed(c) && !isFavorite(c.ExePath) && !IsInUse(c.Dir, running))
+                .OrderBy(c => c.Number).FirstOrDefault();
+
+    /// <summary>Todas as cópias de todos os programas, em todos os discos.</summary>
+    public static List<AnyClone> ListAllClones()
+    {
+        var list = new List<AnyClone>();
+        var running = RunningPaths();
+        foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
+        {
+            string root = Path.Combine(drive.RootDirectory.FullName, CloneFolderName);
+            if (!Directory.Exists(root)) continue;
+            string[] dirs;
+            try { dirs = Directory.GetDirectories(root); } catch { continue; }
+            foreach (var dir in dirs)
+            {
+                string folder = Path.GetFileName(dir);
+                var m = CloneFolderRegex.Match(folder);
+                if (!m.Success) continue;
+                int number = m.Groups[1].Success && int.TryParse(m.Groups[1].Value, out int n) ? n : 1;
+                var meta = ReadMeta(dir);
+                // O .exe principal tem o nome da pasta sem o "_HASH[_N]" (ou o nome do original, se salvo)
+                string exeName = meta.Source != null ? Path.GetFileName(meta.Source) : folder[..m.Index] + ".exe";
+                string exe = Path.Combine(dir, exeName);
+                if (!File.Exists(exe))
+                {
+                    // Nome com maiúsculas/minúsculas diferentes ou pasta incompleta: pega o .exe de mesmo nome base
+                    exe = Directory.EnumerateFiles(dir, "*.exe").FirstOrDefault(f =>
+                        Path.GetFileNameWithoutExtension(f).Equals(folder[..m.Index], StringComparison.OrdinalIgnoreCase)) ?? exe;
+                }
+                string label = LabelFrom(meta, number);
+                list.Add(new AnyClone(dir, number, exe, label, !string.IsNullOrWhiteSpace(meta.Label), meta.Source, IsInUse(dir, running)));
+            }
+        }
+        return list.OrderBy(c => c.ProgramName, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Number).ToList();
+    }
+
+    /// <summary>Apaga a pasta de uma cópia (só os links; o original não é tocado). Devolve false se não deu.</summary>
+    public static bool DeleteClone(string cloneDir)
+    {
+        string root = Path.GetDirectoryName(cloneDir)!;
+        if (!Path.GetFileName(root).Equals(CloneFolderName, StringComparison.OrdinalIgnoreCase)) return false; // segurança
+        try { Directory.Delete(cloneDir, true); }
+        catch { return false; }
+        try { if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root); } catch { }
+        return true;
     }
 
     /// <summary>Número da cópia a partir de um .exe que está dentro dela.</summary>
@@ -137,11 +224,12 @@ internal static class CloneManager
     }
 
     /// <summary>Salva o nome e os argumentos da cópia (para reabrir do mesmo jeito depois).</summary>
-    public static void SaveMeta(string cloneExePath, string? label, string args)
+    public static void SaveMeta(string cloneExePath, string? label, string args, string? source = null)
     {
         try
         {
-            var meta = new CloneMeta { Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim(), Args = args };
+            source ??= ReadMeta(CloneDirOf(cloneExePath)).Source;
+            var meta = new CloneMeta { Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim(), Args = args, Source = source };
             File.WriteAllText(Path.Combine(CloneDirOf(cloneExePath), MetaFileName), JsonSerializer.Serialize(meta));
         }
         catch { }
@@ -245,13 +333,7 @@ internal static class CloneManager
         int deleted = 0, inUse = 0;
 
         // Caminhos de todos os processos abertos, para não apagar uma cópia em uso
-        var running = new List<string>();
-        foreach (var p in Process.GetProcesses())
-        {
-            try { var path = Native.GetProcessPath((uint)p.Id); if (path != null) running.Add(path); }
-            catch { }
-            finally { p.Dispose(); }
-        }
+        var running = RunningPaths();
 
         foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
         {
@@ -259,8 +341,7 @@ internal static class CloneManager
             if (!Directory.Exists(root)) continue;
             foreach (var dir in Directory.GetDirectories(root))
             {
-                if (running.Any(r => r.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-                { inUse++; continue; }
+                if (IsInUse(dir, running)) { inUse++; continue; }
                 try { Directory.Delete(dir, true); deleted++; }
                 catch { inUse++; } // programa da cópia ainda aberto
             }

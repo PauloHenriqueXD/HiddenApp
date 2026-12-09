@@ -138,6 +138,8 @@ internal class RoutesPage : Panel
         var btnOpen = new RoundButton("Abrir pela rota", ButtonKind.Primary) { Margin = new Padding(Theme.S(6), 0, 0, 0), Dock = DockStyle.Fill };
         btnOpen.Click += (_, _) => OpenBrowser();
         FillBrowsers();
+        _browser.DropDown += (_, _) => FillBrowsers(); // atualiza a lista de programas abertos ao abrir a caixa
+        _browser.DropDownWidth = Theme.S(460);
 
         _routeList.DrawItem += DrawRouteItem;
         _routeList.SelectedIndexChanged += (_, _) => UpdateRouteButtons();
@@ -455,11 +457,34 @@ internal class RoutesPage : Panel
             ("Vivaldi", new[] { $@"{local}\Vivaldi\Application\vivaldi.exe", $@"{pf}\Vivaldi\Application\vivaldi.exe" }),
             ("Firefox", new[] { $@"{pf}\Mozilla Firefox\firefox.exe", $@"{pf86}\Mozilla Firefox\firefox.exe" }),
         };
+        string? keep = (_browser.SelectedItem as BrowserItem)?.Path;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        _browser.BeginUpdate();
         _browser.Items.Clear();
         foreach (var (name, paths) in candidates)
-            if (paths.FirstOrDefault(File.Exists) is string path) _browser.Items.Add(new BrowserItem(path, name));
+            if (paths.FirstOrDefault(File.Exists) is string path && seen.Add(path)) _browser.Items.Add(new BrowserItem(path, name));
+
+        // Programas abertos agora (um por .exe), menos o próprio HiddenApp, cópias e programas do Windows
+        string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + Path.DirectorySeparatorChar;
+        var open = new List<BrowserItem>();
+        try
+        {
+            foreach (var w in WindowEnumerator.GetOpenWindows())
+            {
+                if (w.ExePath is not string exe || !seen.Add(exe)) continue;
+                if (exe.Equals(Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) || CloneManager.IsClone(exe) ||
+                    exe.StartsWith(windir, StringComparison.OrdinalIgnoreCase)) continue;
+                string title = w.Title.Length > 40 ? w.Title[..40] + "…" : w.Title;
+                open.Add(new BrowserItem(exe, L.F("{0} — aberto agora ({1})", Path.GetFileNameWithoutExtension(exe), title)));
+            }
+        }
+        catch { }
+        foreach (var item in open.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase)) _browser.Items.Add(item);
         _browser.Items.Add(new BrowserItem("", L.T("Outro programa...")));
-        _browser.SelectedIndex = 0;
+
+        int index = keep == null ? -1 : _browser.Items.Cast<BrowserItem>().ToList().FindIndex(i => i.Path.Equals(keep, StringComparison.OrdinalIgnoreCase));
+        _browser.SelectedIndex = index >= 0 ? index : 0;
+        _browser.EndUpdate();
     }
 
     void OpenBrowser()

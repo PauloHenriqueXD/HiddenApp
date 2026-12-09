@@ -169,6 +169,7 @@ internal static class RouteManager
     {
         if (manual) Manual.Add(route.Id);
         if (IsRunning(route.Id)) return;
+        LastErrors.Remove(route.Id);
         if (!EngineAvailable)
             throw new InvalidOperationException(L.T("Este HiddenApp foi compilado sem o componente de rotas (wireproxy). Use o executável publicado no GitHub."));
         ExtractEngine();
@@ -196,7 +197,9 @@ internal static class RouteManager
         p.EnableRaisingEvents = true;
         p.Exited += (_, _) =>
         {
-            lock (err) LastErrors[route.Id] = err.ToString().Trim();
+            // Desligada pelo HiddenApp (Stop) não é "queda": só guarda o erro se ela caiu sozinha
+            if (Running.TryGetValue(route.Id, out var cur) && cur == p)
+                lock (err) LastErrors[route.Id] = err.ToString().Trim();
             Changed?.Invoke();
         };
 
@@ -220,6 +223,7 @@ internal static class RouteManager
     public static void Stop(string id)
     {
         Manual.Remove(id);
+        LastErrors.Remove(id);
         if (!Running.Remove(id, out var p)) return;
         try { if (!p.HasExited) p.Kill(true); } catch { }
         p.Dispose();

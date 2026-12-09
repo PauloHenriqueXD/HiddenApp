@@ -748,5 +748,9 @@
  "Tente baixar o arquivo de outro servidor grátis.": "请尝试下载另一个免费服务器的文件。",
  "Vamos abrir o site do ProtonVPN (VPN grátis). Lá:\n\n1. Entre na sua conta ou crie uma (grátis, só precisa de e-mail).\n2. Desça até \"WireGuard configuration\".\n3. Escolha \"Windows\", depois um servidor grátis (Free) e clique em \"Create\" e em \"Download\".\n\nSó isso. Quando o arquivo baixar, o HiddenApp cria a rota sozinho e volta para cá.": "我们将打开 ProtonVPN 网站（免费 VPN）。在那里：\n\n1. 登录或创建账户（免费，只需要电子邮箱）。\n2. 向下滚动到“WireGuard configuration”。\n3. 选择“Windows”，然后选一个免费服务器（Free），点击“Create”和“Download”。\n\n就这样。文件下载后，HiddenApp 会自动创建线路并回到这里。",
  "Primeiro é preciso pegar uma rota (passo 1). Fazer isso agora?": "首先需要获取一条线路（第 1 步）。现在就去吗？",
- "O Discord vai ser fechado (se estiver aberto) e aberto de novo já saindo pela rota.\n\nEnquanto ele estiver pela rota, as atualizações automáticas dele ficam pausadas (voltam ao normal quando ele fechar). Chamadas de voz podem continuar saindo pela sua internet normal. Continuar?": "Discord 将被关闭（如果已打开），并重新打开，直接通过该线路上网。\n\n在使用线路期间，它的自动更新会暂停（关闭后恢复正常）。语音通话可能仍通过你的普通网络。继续吗？"
+ "O Discord vai ser fechado (se estiver aberto) e aberto de novo já saindo pela rota.\n\nEnquanto ele estiver pela rota, as atualizações automáticas dele ficam pausadas (voltam ao normal quando ele fechar). Chamadas de voz podem continuar saindo pela sua internet normal. Continuar?": "Discord 将被关闭（如果已打开），并重新打开，直接通过该线路上网。\n\n在使用线路期间，它的自动更新会暂停（关闭后恢复正常）。语音通话可能仍通过你的普通网络。继续吗？",
+ "cópia de {0}": "{0} 的副本",
+ "Estes programas estão usando a rota \"{0}\": {1}.\n\nSim: fecha eles e reabre na sua internet normal (cópias do navegador só fecham; o navegador normal continua).\nNão: só desliga a rota (eles ficam sem internet até você fechar e abrir de novo).": "以下程序正在使用线路“{0}”：{1}。\n\n是：关闭它们并在你的普通网络上重新打开（浏览器副本只会关闭，普通浏览器继续运行）。\n否：只关闭线路（在你关闭并重新打开它们之前，它们将没有网络）。",
+ "Rota \"{0}\" desligada. Os programas voltaram para a sua internet normal.": "线路“{0}”已关闭。程序已回到你的普通网络。",
+ "Rota \"{0}\" desligada.": "线路“{0}”已关闭。"
 }

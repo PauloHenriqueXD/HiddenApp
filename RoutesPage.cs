@@ -457,14 +457,59 @@ internal class RoutesPage : Panel
     void TogglePower()
     {
         if (SelectedRoute is not RouteInfo r) return;
+        if (RouteManager.IsRunning(r.Id)) { _ = TurnOffAsync(r); return; }
         try
         {
             UseWaitCursor = true;
-            if (RouteManager.IsRunning(r.Id)) RouteManager.Stop(r.Id);
-            else { RouteManager.Start(r, manual: true); StatusMessage?.Invoke(L.F("Rota \"{0}\" ligada.", r.Name)); }
+            RouteManager.Start(r, manual: true);
+            StatusMessage?.Invoke(L.F("Rota \"{0}\" ligada.", r.Name));
         }
         catch (Exception ex) { Msg.Show(ex.Message, "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         finally { UseWaitCursor = false; UpdateRouteButtons(); }
+    }
+
+    /// <summary>
+    /// Desliga a rota. Se houver programas usando ela, oferece fechá-los: os abertos direto (ex.: Discord) voltam na
+    /// internet normal; as cópias do navegador só fecham (o navegador normal continua). Sem fechar, eles ficam sem internet.
+    /// </summary>
+    async Task TurnOffAsync(RouteInfo r)
+    {
+        var direct = RouteManager.DirectUsersOf(r.Id);
+        var running = CloneManager.RunningPaths();
+        var clones = CloneManager.ListAllClones().Where(c => c.Route == r.Id && c.InUse).ToList();
+        if (direct.Count + clones.Count > 0)
+        {
+            var names = direct.Select(Path.GetFileNameWithoutExtension)
+                .Concat(clones.Select(c => L.F("cópia de {0}", Path.GetFileNameWithoutExtension(c.ExePath))))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            var answer = Msg.Show(L.F("Estes programas estão usando a rota \"{0}\": {1}.\n\n" +
+                                      "Sim: fecha eles e reabre na sua internet normal (cópias do navegador só fecham; o navegador normal continua).\n" +
+                                      "Não: só desliga a rota (eles ficam sem internet até você fechar e abrir de novo).", r.Name, string.Join(", ", names)),
+                "HiddenApp", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (answer == DialogResult.Cancel) return;
+            if (answer == DialogResult.Yes)
+            {
+                UseWaitCursor = true;
+                try
+                {
+                    var exes = direct.Concat(running.Where(p => clones.Any(c => p.StartsWith(c.Dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))))
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    foreach (var exe in exes)
+                        foreach (var pid in WindowEnumerator.GetPidsForExe(exe))
+                            try { using var proc = Process.GetProcessById((int)pid); proc.Kill(true); } catch { }
+                    for (int i = 0; i < 25 && exes.Any(e => WindowEnumerator.GetPidsForExe(e).Count > 0); i++) await Task.Delay(200);
+                    RouteManager.Stop(r.Id);
+                    foreach (var exe in direct)
+                        try { RouteManager.ReopenNormal(exe); } catch { }
+                    StatusMessage?.Invoke(L.F("Rota \"{0}\" desligada. Os programas voltaram para a sua internet normal.", r.Name));
+                }
+                finally { UseWaitCursor = false; UpdateRouteButtons(); }
+                return;
+            }
+        }
+        RouteManager.Stop(r.Id);
+        StatusMessage?.Invoke(L.F("Rota \"{0}\" desligada.", r.Name));
+        UpdateRouteButtons();
     }
 
     async Task TestRoute()

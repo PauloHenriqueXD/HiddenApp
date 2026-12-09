@@ -328,6 +328,23 @@ internal static class RouteManager
         return pid;
     }
 
+    /// <summary>Programas abertos direto por esta rota que ainda estão rodando.</summary>
+    public static List<string> DirectUsersOf(string routeId)
+    {
+        var running = CloneManager.RunningPaths();
+        return Direct.Where(d => d.Value == routeId && running.Contains(d.Key, StringComparer.OrdinalIgnoreCase)).Select(d => d.Key).ToList();
+    }
+
+    /// <summary>Abre o programa de novo na internet normal (já fechado antes). Discord: devolve as atualizações primeiro.</summary>
+    public static void ReopenNormal(string exePath)
+    {
+        Direct.Remove(exePath);
+        if (IsDiscord(exePath)) RestoreDiscord();
+        string dir = Path.GetDirectoryName(exePath)!;
+        if (Native.StartUnelevated(exePath, "", dir) == 0)
+            Process.Start(new ProcessStartInfo(exePath) { WorkingDirectory = dir, UseShellExecute = false });
+    }
+
     // ---------- Discord ----------
     // O atualizador do Discord não funciona por proxy (fica em "Update failed — retrying"). O próprio Discord tem as opções
     // SKIP_HOST_UPDATE e SKIP_MODULE_UPDATE no settings.json: ligamos só enquanto ele está aberto pela rota e devolvemos

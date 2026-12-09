@@ -240,7 +240,8 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   `CloneManager.Launch` chama `RouteManager.PrepareLaunch`, que liga o túnel e acrescenta `--proxy-server=socks5://...`,
   `--host-resolver-rules` (DNS pelo túnel) e `--force-webrtc-ip-handling-policy` (Chromium) ou grava `user.js` no perfil (Firefox).
   Qualquer `.exe` pode ter rota: Chromium/Electron (`IsChromiumLike`: nome conhecido ou `v8_context_snapshot.bin`/`icudtl.dat`+`resources.pak`
-  ao lado do .exe) recebem `--proxy-server`; todos recebem `ALL_PROXY`/`HTTP(S)_PROXY` (o `Native.StartUnelevated` monta o bloco de
+  ao lado do .exe) recebem `--proxy-server` (e só navegadores recebem `--host-resolver-rules`); **só os outros** recebem
+  `ALL_PROXY`/`HTTP(S)_PROXY` — o atualizador do Discord lê `HTTPS_PROXY`, não aceita SOCKS5 e trava em "Update failed" (o `Native.StartUnelevated` monta o bloco de
   ambiente com `CreateEnvironmentBlock` + extras). Depois de abrir, `MainForm.CheckRouteObeyed` olha as conexões da cópia
   (`RouteManager.CheckConnections`: com o proxy local = obedeceu; direto para IP público = avisa que o programa ignora proxy).
   **Na aba Rotas, só navegadores (`IsBrowser`) abrem como cópia.** Outros programas são abertos **do original** por

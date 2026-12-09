@@ -290,7 +290,7 @@ internal static class RouteManager
         if (pid == 0)
         {
             var psi = new ProcessStartInfo(exePath, args) { WorkingDirectory = dir, UseShellExecute = false };
-            foreach (var (k, v) in env) psi.Environment[k] = v;
+            if (env != null) foreach (var (k, v) in env) psi.Environment[k] = v;
             pid = Process.Start(psi)?.Id ?? 0;
         }
         Direct[exePath] = route.Id;
@@ -298,22 +298,30 @@ internal static class RouteManager
     }
 
     /// <summary>Argumentos e variáveis de ambiente que fazem um programa sair pelo proxy local da rota.</summary>
-    static string ProxyArgs(string exePath, RouteInfo route, string args, out Dictionary<string, string> env)
+    static string ProxyArgs(string exePath, RouteInfo route, string args, out Dictionary<string, string>? env)
     {
-        // Programas que leem proxy de variáveis de ambiente (curl, Python, Go, Node e outros)
-        string socks = $"socks5://127.0.0.1:{route.Port}";
-        env = new Dictionary<string, string>
+        env = null;
+        bool chromium = IsChromiumLike(exePath);
+        if (!chromium && !IsFirefox(exePath))
         {
-            ["ALL_PROXY"] = $"socks5h://127.0.0.1:{route.Port}",
-            ["HTTP_PROXY"] = socks,
-            ["HTTPS_PROXY"] = socks,
-            ["NO_PROXY"] = "localhost,127.0.0.1"
-        };
-        if (!IsChromiumLike(exePath)) return args;
-        // Chromium/Electron: proxy SOCKS5 (o nome do site também é resolvido pelo túnel) e WebRTC sem vazar o endereço real
-        return $"{args} --proxy-server=\"socks5://127.0.0.1:{route.Port}\" " +
-               $"--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" " +
-               "--force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+            // Programas comuns: proxy por variáveis de ambiente (curl, Python, Go, Node e outros leem).
+            // Não vai para Chromium/Electron: o atualizador do Discord, por exemplo, lê HTTPS_PROXY mas não aceita
+            // SOCKS5 e falha ("Update failed — retrying"); esses já saem pela rota com --proxy-server.
+            string socks = $"socks5://127.0.0.1:{route.Port}";
+            env = new Dictionary<string, string>
+            {
+                ["ALL_PROXY"] = $"socks5h://127.0.0.1:{route.Port}",
+                ["HTTP_PROXY"] = socks,
+                ["HTTPS_PROXY"] = socks,
+                ["NO_PROXY"] = "localhost,127.0.0.1"
+            };
+        }
+        if (!chromium) return args;
+        // Chromium/Electron: proxy SOCKS5 e WebRTC sem vazar o endereço real
+        string result = $"{args} --proxy-server=\"socks5://127.0.0.1:{route.Port}\" --force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+        // Só navegadores: nenhuma consulta de DNS fora do túnel (em programas Electron isso pode quebrar recursos locais)
+        if (IsBrowser(exePath)) result += " --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\"";
+        return result.Trim();
     }
 
     // ---------- Abrir a cópia pela rota ----------

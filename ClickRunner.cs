@@ -152,8 +152,16 @@ internal sealed class ClickRunner
         var screen = clientPt;
         Native.ClientToScreen(window, ref screen);
         Native.SetCursorPos(screen.X, screen.Y);
+        Native.SendMouseMoveTo(screen.X, screen.Y); // jogos (DirectInput) só veem a posição nova com um movimento real
+        Thread.Sleep(MoveSettleMs);                 // dá tempo de o jogo ler a posição antes do clique
         PressButton(step, token);
     }
+
+    /// <summary>
+    /// Pausas do modo real. Jogos leem o mouse uma vez por quadro (~16 ms a 60 FPS): um clique com apertar e soltar
+    /// colados cai entre duas leituras e o jogo nunca vê o botão apertado (aconteceu no WYD).
+    /// </summary>
+    const int MoveSettleMs = 30, ClickPressMs = 50;
 
     /// <summary>Aperta e solta (ou segura) o botão do mouse "de verdade", na posição atual do cursor.</summary>
     void PressButton(MacroStep step, CancellationToken token)
@@ -173,14 +181,22 @@ internal sealed class ClickRunner
                 finally { Native.SendMouseButton(up); } // solta o botão mesmo se mandarem parar
                 break;
             case ClickAction.CliqueDuplo:
-                Native.SendMouseButton(down); Native.SendMouseButton(up);
+                ClickOnce(down, up);
                 Thread.Sleep(40);
-                Native.SendMouseButton(down); Native.SendMouseButton(up);
+                ClickOnce(down, up);
                 break;
             default:
-                Native.SendMouseButton(down); Native.SendMouseButton(up);
+                ClickOnce(down, up);
                 break;
         }
+    }
+
+    /// <summary>Clique simples com o botão apertado por <see cref="ClickPressMs"/> (solto mesmo se der erro).</summary>
+    static void ClickOnce(uint down, uint up)
+    {
+        Native.SendMouseButton(down);
+        try { Thread.Sleep(ClickPressMs); }
+        finally { Native.SendMouseButton(up); }
     }
 
     // ---------- Modo segundo plano: mensagens direto para a janela ----------

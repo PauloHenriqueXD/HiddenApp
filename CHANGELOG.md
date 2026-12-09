@@ -5,11 +5,14 @@ Todas as mudanças relevantes do HiddenApp ficam registradas aqui.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [2.7.0] - 2026-12-08
 
 ### Novidades
 - **Macros da comunidade:** nova página no site (https://paulohenriquexd.github.io/HiddenApp/macros/) com macros compartilhadas por quem usa o programa, com busca, curtidas e botão para baixar o `.hiddenmacro`.
 - **Compartilhar na comunidade:** em Macro → ⋯, abre no navegador o formulário do GitHub já com a macro preenchida (sem a pasta do programa, o título da janela e o agendamento). Também tem um atalho para a página da comunidade.
+
+### Correções
+- **Clique em jogos (ex.: WYD) no modo real:** o cursor ia até o ponto, mas o jogo não registrava o clique. Agora o mouse faz um movimento de verdade até o ponto e o botão fica apertado por um instante antes de soltar, tempo suficiente para jogos que leem o mouse a cada quadro.
 
 ## [2.6.0] - 2026-11-30
 

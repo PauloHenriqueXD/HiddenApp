@@ -193,6 +193,29 @@ internal static class Native
         SendInput(1, input, Marshal.SizeOf<INPUT>());
     }
 
+    const uint MOUSEEVENTF_MOVE = 0x0001, MOUSEEVENTF_VIRTUALDESK = 0x4000, MOUSEEVENTF_ABSOLUTE = 0x8000;
+    const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+
+    /// <summary>
+    /// Gera um movimento de mouse "de verdade" (SendInput) até o ponto da tela. O <see cref="SetCursorPos"/> só
+    /// teletransporta o cursor; jogos que leem o mouse por DirectInput/raw input só percebem a nova posição com um
+    /// evento de movimento.
+    /// </summary>
+    public static void SendMouseMoveTo(int x, int y)
+    {
+        int left = GetSystemMetrics(SM_XVIRTUALSCREEN), top = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        int width = Math.Max(1, GetSystemMetrics(SM_CXVIRTUALSCREEN) - 1), height = Math.Max(1, GetSystemMetrics(SM_CYVIRTUALSCREEN) - 1);
+        var mi = new MOUSEINPUT
+        {
+            dx = (int)Math.Round((x - left) * 65535.0 / width),
+            dy = (int)Math.Round((y - top) * 65535.0 / height),
+            dwFlags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
+        };
+        var input = new[] { new INPUT { type = INPUT_MOUSE, u = new InputUnion { mi = mi } } };
+        SendInput(1, input, Marshal.SizeOf<INPUT>());
+    }
+
     // ---------- Teclado ----------
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_EXTENDEDKEY = 0x1, KEYEVENTF_KEYUP = 0x2, KEYEVENTF_SCANCODE = 0x8;

@@ -140,6 +140,8 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   (`ChildWindowFromPointEx`); jogos com DirectInput/raw input ignoram (o cursor do jogo até se move, mas o clique
   não vale). "Real" usa `SetCursorPos` + `SendInput` e **só clica com a janela alvo em primeiro plano** (senão pausa)
   — não remova essa proteção.
+  O clique real também manda um movimento via `SendInput` (`Native.SendMouseMoveTo`) e segura o botão por `ClickPressMs`:
+  jogos leem o mouse por quadro e ignoram clique com apertar/soltar colados (o cursor ia até o ponto e não clicava no WYD).
 - **Modos testados e removidos (não funcionaram no WYD):** "segundo plano alternativo" (`SendMessage` + `WM_ACTIVATE`)
   e "real com retorno" (foco temporário). Os valores continuam no enum `ClickMode` só para macros antigas abrirem;
   `MacroStore.Normalize` converte para `SegundoPlano`/`Real`. Não reintroduza sem testar no jogo.

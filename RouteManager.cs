@@ -277,6 +277,27 @@ internal static class RouteManager
     /// <summary>Programas (não navegadores) abertos direto pela rota nesta sessão: .exe → id da rota.</summary>
     static readonly Dictionary<string, string> Direct = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Programas instalados pelo Squirrel (Discord, Slack, GitHub Desktop...) têm na pasta principal só um "lançador" com o mesmo
+    /// nome, que abre o programa de verdade em app-X.Y.Z\ e fecha. Argumentos passados ao lançador não chegam ao programa,
+    /// e ele fecha logo (parece que o programa fechou). Devolve o .exe de verdade da versão mais nova, se houver.
+    /// </summary>
+    public static string ResolveLauncher(string exePath)
+    {
+        try
+        {
+            string dir = Path.GetDirectoryName(exePath)!;
+            string name = Path.GetFileName(exePath);
+            var real = Directory.GetDirectories(dir, "app-*")
+                .Select(d => (Dir: d, Version: Version.TryParse(Path.GetFileName(d)[4..], out var v) ? v : null))
+                .Where(x => x.Version != null && File.Exists(Path.Combine(x.Dir, name)))
+                .OrderByDescending(x => x.Version)
+                .FirstOrDefault();
+            return real.Dir != null ? Path.Combine(real.Dir, name) : exePath;
+        }
+        catch { return exePath; }
+    }
+
     /// <summary>Navegador conhecido: usa cópia (dá para ter um normal e outro pela rota ao mesmo tempo).</summary>
     public static bool IsBrowser(string? exePath) =>
         IsFirefox(exePath) || ChromiumExes.Contains(Path.GetFileName(exePath ?? "").ToLowerInvariant());

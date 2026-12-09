@@ -517,6 +517,7 @@ internal class RoutesPage : Panel
     /// </summary>
     async Task OpenDirectAsync(string path, RouteInfo r)
     {
+        path = RouteManager.ResolveLauncher(path); // ex.: Discord\Discord.exe → Discord\app-1.0.x\Discord.exe
         string name = Path.GetFileNameWithoutExtension(path);
         if (!RouteManager.KnownToWork(path) &&
             Msg.Show("Este programa não é um navegador conhecido. Ele só vai sair pela rota se aceitar proxy " +

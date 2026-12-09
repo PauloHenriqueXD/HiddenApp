@@ -249,6 +249,8 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   (Discord, Slack...) quebram como cópia ("Cannot find module discord_desktop_core": procuram os módulos na pasta original) e quase
   todos só aceitam uma instância. Esses ficam em `RouteManager.Direct` (.exe → rota, só nesta sessão), contam no `StopUnused`
   enquanto abertos e o `BlockPath` também desliga a rota deles (`DirectRouteOf`).
+  **Lançadores Squirrel:** `Discord\Discord.exe` é só um lançador que abre `app-X.Y.Z\Discord.exe` e fecha (argumentos não chegam e o
+  HiddenApp achava que o programa tinha fechado, devolvendo o settings e desligando a rota). `ResolveLauncher` troca pelo .exe da `app-*` mais nova.
   **Discord:** o atualizador dele não funciona por proxy ("Update failed — retrying", erro SSL conhecido). `LaunchDirect` liga
   `SKIP_HOST_UPDATE`/`SKIP_MODULE_UPDATE` no `%AppData%\discord\settings.json` (opções do próprio Discord) e guarda os valores originais
   em `%AppData%\HiddenApp\discord-restore.json`; `StopUnused` devolve quando o Discord fecha, `Init` devolve se ficou pendente e o

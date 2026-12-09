@@ -1,0 +1,351 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace HiddenApp;
+
+/// <summary>Uma rota da aba "Rotas": uma configuração WireGuard (.conf) do usuário.</summary>
+internal class RouteInfo
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = "";
+    /// <summary>Porta do proxy local (127.0.0.1) que o wireproxy abre para esta rota.</summary>
+    public int Port { get; set; }
+    /// <summary>Resultado do último "Testar" (ex.: "NL · 185.107.56.10"), só para mostrar.</summary>
+    public string? LastTest { get; set; }
+}
+
+/// <summary>
+/// Rotas: faz só uma cópia de navegador sair por uma VPN WireGuard do usuário, sem mexer no resto do PC.
+/// O wireproxy (embutido no .exe, compilado do código oficial pelo workflow) conecta no servidor WireGuard
+/// inteiramente sem driver e abre um proxy SOCKS5 em 127.0.0.1; a cópia do navegador é aberta apontando para ele.
+/// Nada é instalado no Windows: sem placa de rede virtual e sem mudar rotas do sistema.
+/// </summary>
+internal static class RouteManager
+{
+    const string EngineResource = "wireproxy.exe";
+    const int FirstPort = 25344;
+
+    static AppSettings? _settings;
+    static readonly Dictionary<string, Process> Running = new();
+    static readonly Dictionary<string, string> LastErrors = new();
+    /// <summary>Rotas ligadas pelo botão "Ligar": não são desligadas sozinhas por falta de uso.</summary>
+    static readonly HashSet<string> Manual = new();
+
+    /// <summary>Pasta das rotas (os .conf ficam aqui; apagada junto com os dados no "Desinstalar").</summary>
+    static string RoutesDir => Path.Combine(AppSettings.DataDir, "routes");
+    static string EnginePath => Path.Combine(AppSettings.DataDir, "bin", "wireproxy.exe");
+
+    public static event Action? Changed;
+
+    public static void Init(AppSettings settings)
+    {
+        _settings = settings;
+        KillOrphans();
+    }
+
+    public static IReadOnlyList<RouteInfo> Routes => _settings?.Routes ?? new List<RouteInfo>();
+    public static RouteInfo? Find(string? id) => id == null ? null : Routes.FirstOrDefault(r => r.Id == id);
+
+    /// <summary>Este build tem o wireproxy embutido? (builds locais sem Go não têm)</summary>
+    public static bool EngineAvailable =>
+        Assembly.GetExecutingAssembly().GetManifestResourceNames().Contains(EngineResource);
+
+    public static bool IsRunning(string id) => Running.TryGetValue(id, out var p) && !HasExited(p);
+
+    static bool HasExited(Process p) { try { return p.HasExited; } catch { return true; } }
+
+    // ---------- Navegadores suportados ----------
+
+    static readonly string[] ChromiumExes = { "chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe" };
+
+    /// <summary>O programa aceita sair por uma rota? (navegadores Chromium e Firefox)</summary>
+    public static bool Supports(string? exePath)
+    {
+        string name = Path.GetFileName(exePath ?? "").ToLowerInvariant();
+        return ChromiumExes.Contains(name) || name == "firefox.exe";
+    }
+
+    // ---------- Cadastro ----------
+
+    /// <summary>Importa um .conf do WireGuard (ex.: baixado do ProtonVPN grátis) como rota nova.</summary>
+    public static RouteInfo Import(string confPath, string name)
+    {
+        if (_settings == null) throw new InvalidOperationException("Rotas não iniciadas.");
+        string text = File.ReadAllText(confPath);
+        if (!text.Contains("[Interface]", StringComparison.OrdinalIgnoreCase) ||
+            !text.Contains("[Peer]", StringComparison.OrdinalIgnoreCase) ||
+            !text.Contains("PrivateKey", StringComparison.OrdinalIgnoreCase) ||
+            !text.Contains("Endpoint", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(L.T("Esse arquivo não parece uma configuração WireGuard (.conf). Ele precisa ter as partes [Interface] e [Peer]."));
+
+        var route = new RouteInfo { Name = string.IsNullOrWhiteSpace(name) ? Path.GetFileNameWithoutExtension(confPath) : name.Trim() };
+        route.Port = FreePort();
+        Directory.CreateDirectory(RoutesDir);
+        File.WriteAllText(ConfPath(route), text);
+        _settings.Routes.Add(route);
+        _settings.Save();
+        Changed?.Invoke();
+        return route;
+    }
+
+    public static void Rename(RouteInfo route, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return;
+        route.Name = name.Trim();
+        _settings?.Save();
+        Changed?.Invoke();
+    }
+
+    public static void Remove(RouteInfo route)
+    {
+        Stop(route.Id);
+        try { File.Delete(ConfPath(route)); } catch { }
+        try { File.Delete(EngineConfPath(route)); } catch { }
+        _settings?.Routes.Remove(route);
+        _settings?.Save();
+        Changed?.Invoke();
+    }
+
+    static string ConfPath(RouteInfo r) => Path.Combine(RoutesDir, r.Id + ".conf");
+    static string EngineConfPath(RouteInfo r) => Path.Combine(RoutesDir, r.Id + ".wireproxy.conf");
+
+    // ---------- Ligar / desligar ----------
+
+    /// <summary>Liga o túnel da rota (se ainda não estiver) e espera o proxy local aceitar conexões.</summary>
+    public static void Start(RouteInfo route, bool manual = false)
+    {
+        if (manual) Manual.Add(route.Id);
+        if (IsRunning(route.Id)) return;
+        if (!EngineAvailable)
+            throw new InvalidOperationException(L.T("Este HiddenApp foi compilado sem o componente de rotas (wireproxy). Use o executável publicado no GitHub."));
+        ExtractEngine();
+
+        // Porta ocupada por outro programa: escolhe outra
+        if (route.Port <= 0 || !PortFree(route.Port)) { route.Port = FreePort(); _settings?.Save(); }
+
+        Directory.CreateDirectory(RoutesDir);
+        // WGConfig aponta para o .conf do usuário; o proxy só escuta no próprio computador
+        File.WriteAllText(EngineConfPath(route),
+            $"WGConfig = {ConfPath(route)}\n\n[Socks5]\nBindAddress = 127.0.0.1:{route.Port}\n");
+
+        var psi = new ProcessStartInfo(EnginePath, $"-s -c \"{EngineConfPath(route)}\"")
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardError = true, RedirectStandardOutput = true,
+            WorkingDirectory = RoutesDir
+        };
+        var p = Process.Start(psi) ?? throw new InvalidOperationException(L.T("Não foi possível iniciar a rota."));
+        var err = new StringBuilder();
+        p.ErrorDataReceived += (_, e) => { if (e.Data != null) lock (err) { err.AppendLine(e.Data); if (err.Length > 4000) err.Remove(0, 1000); } };
+        p.OutputDataReceived += (_, e) => { if (e.Data != null) lock (err) { err.AppendLine(e.Data); if (err.Length > 4000) err.Remove(0, 1000); } };
+        p.BeginErrorReadLine();
+        p.BeginOutputReadLine();
+        p.EnableRaisingEvents = true;
+        p.Exited += (_, _) =>
+        {
+            lock (err) LastErrors[route.Id] = err.ToString().Trim();
+            Changed?.Invoke();
+        };
+
+        // Espera o proxy abrir a porta (até 6 s)
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < TimeSpan.FromSeconds(6))
+        {
+            if (HasExited(p))
+            {
+                string msg; lock (err) msg = err.ToString().Trim();
+                throw new InvalidOperationException(L.T("A rota não conseguiu ligar. Confira se o arquivo .conf está certo e não expirou.") +
+                                                    (msg.Length > 0 ? "\n\n" + Tail(msg, 600) : ""));
+            }
+            if (!PortFree(route.Port)) break;
+            Thread.Sleep(100);
+        }
+        Running[route.Id] = p;
+        Changed?.Invoke();
+    }
+
+    public static void Stop(string id)
+    {
+        Manual.Remove(id);
+        if (!Running.Remove(id, out var p)) return;
+        try { if (!p.HasExited) p.Kill(true); } catch { }
+        p.Dispose();
+        Changed?.Invoke();
+    }
+
+    public static void StopAll()
+    {
+        foreach (var id in Running.Keys.ToList()) Stop(id);
+    }
+
+    /// <summary>Último erro do wireproxy desta rota (se ela caiu sozinha).</summary>
+    public static string? LastError(string id) => LastErrors.TryGetValue(id, out var e) && e.Length > 0 ? e : null;
+
+    /// <summary>Desliga rotas que não estão sendo usadas por nenhuma cópia aberta.</summary>
+    public static void StopUnused()
+    {
+        if (Running.Count == 0) return;
+        var running = CloneManager.RunningPaths();
+        var used = CloneManager.ListAllClones().Where(c => c.Route != null && CloneManager.IsInUse(c.Dir, running))
+                                               .Select(c => c.Route!).ToHashSet();
+        foreach (var id in Running.Keys.ToList())
+            if (!used.Contains(id) && !Manual.Contains(id)) Stop(id);
+    }
+
+    // ---------- Abrir a cópia pela rota ----------
+
+    /// <summary>
+    /// Chamado ao abrir qualquer cópia. Se ela tem rota e não está bloqueada, liga o túnel e devolve os argumentos
+    /// com o proxy; se não tem rota, devolve os argumentos como vieram (e desfaz o proxy do Firefox, se havia).
+    /// Cópia bloqueada nunca sai pela rota: o bloqueio do firewall vale para ela, mas não para o wireproxy.
+    /// </summary>
+    public static string PrepareLaunch(string cloneExe, string args)
+    {
+        string? id = CloneManager.RouteOf(cloneExe);
+        var route = Find(id);
+        bool firefox = Path.GetFileName(cloneExe).Equals("firefox.exe", StringComparison.OrdinalIgnoreCase);
+
+        if (route == null || FirewallManager.IsBlocked(cloneExe) || !Supports(cloneExe))
+        {
+            if (firefox) WriteFirefoxPrefs(cloneExe, null);
+            return args;
+        }
+
+        Start(route);
+        if (firefox)
+        {
+            WriteFirefoxPrefs(cloneExe, route.Port);
+            return args;
+        }
+        // Chromium: proxy SOCKS5 (o nome do site também é resolvido pelo túnel) e WebRTC sem vazar o endereço real
+        return $"{args} --proxy-server=\"socks5://127.0.0.1:{route.Port}\" " +
+               $"--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" " +
+               "--force-webrtc-ip-handling-policy=disable_non_proxied_udp";
+    }
+
+    const string FirefoxMarker = "// HiddenApp: rota";
+
+    /// <summary>Firefox não aceita proxy por argumento: grava as preferências no perfil da cópia.</summary>
+    static void WriteFirefoxPrefs(string cloneExe, int? port)
+    {
+        try
+        {
+            string dir = CloneManager.ProfileDirOf(cloneExe);
+            string file = Path.Combine(dir, "user.js");
+            if (port == null)
+            {
+                // Só mexe se o arquivo for nosso
+                if (File.Exists(file) && File.ReadAllText(file).StartsWith(FirefoxMarker))
+                    File.WriteAllText(file, FirefoxMarker + "\nuser_pref(\"network.proxy.type\", 0);\n");
+                return;
+            }
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(file, FirefoxMarker + "\n" +
+                "user_pref(\"network.proxy.type\", 1);\n" +
+                "user_pref(\"network.proxy.socks\", \"127.0.0.1\");\n" +
+                $"user_pref(\"network.proxy.socks_port\", {port});\n" +
+                "user_pref(\"network.proxy.socks_version\", 5);\n" +
+                "user_pref(\"network.proxy.socks_remote_dns\", true);\n" +
+                "user_pref(\"network.trr.mode\", 5);\n" +
+                "user_pref(\"media.peerconnection.ice.proxy_only\", true);\n");
+        }
+        catch { }
+    }
+
+    // ---------- Teste ----------
+
+    /// <summary>
+    /// Pergunta à Cloudflare (cdn-cgi/trace) qual endereço e país aparecem saindo pela rota.
+    /// Só roda quando o usuário clica em "Testar".
+    /// </summary>
+    public static async Task<(string Ip, string Country)> TestAsync(RouteInfo route)
+    {
+        await Task.Run(() => Start(route));
+        using var handler = new HttpClientHandler { Proxy = new WebProxy($"socks5://127.0.0.1:{route.Port}"), UseProxy = true };
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
+        string text = await http.GetStringAsync("https://www.cloudflare.com/cdn-cgi/trace");
+        string ip = "", loc = "";
+        foreach (var line in text.Split('\n'))
+        {
+            if (line.StartsWith("ip=")) ip = line[3..].Trim();
+            else if (line.StartsWith("loc=")) loc = line[4..].Trim();
+        }
+        route.LastTest = $"{loc} · {ip}";
+        _settings?.Save();
+        Changed?.Invoke();
+        return (ip, CountryName(loc));
+    }
+
+    public static string CountryName(string code)
+    {
+        try { return new System.Globalization.RegionInfo(code).NativeName; }
+        catch { return code; }
+    }
+
+    // ---------- Motor (wireproxy) ----------
+
+    /// <summary>Extrai o wireproxy embutido para %AppData%\HiddenApp\bin (só se mudou).</summary>
+    static void ExtractEngine()
+    {
+        using var res = Assembly.GetExecutingAssembly().GetManifestResourceStream(EngineResource)
+                        ?? throw new InvalidOperationException("wireproxy ausente.");
+        using var ms = new MemoryStream();
+        res.CopyTo(ms);
+        byte[] data = ms.ToArray();
+        if (File.Exists(EnginePath))
+        {
+            try
+            {
+                using var f = File.OpenRead(EnginePath);
+                if (SHA256.HashData(f).AsSpan().SequenceEqual(SHA256.HashData(data))) return;
+            }
+            catch { }
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(EnginePath)!);
+        File.WriteAllBytes(EnginePath, data);
+    }
+
+    /// <summary>Fecha wireproxy que ficou aberto de uma execução anterior (app fechado à força).</summary>
+    static void KillOrphans()
+    {
+        foreach (var p in Process.GetProcessesByName("wireproxy"))
+        {
+            try
+            {
+                if (string.Equals(p.MainModule?.FileName, EnginePath, StringComparison.OrdinalIgnoreCase)) p.Kill(true);
+            }
+            catch { }
+            finally { p.Dispose(); }
+        }
+    }
+
+    static bool PortFree(int port)
+    {
+        try
+        {
+            var l = new TcpListener(IPAddress.Loopback, port);
+            l.Start();
+            l.Stop();
+            return true;
+        }
+        catch { return false; }
+    }
+
+    static int FreePort()
+    {
+        var used = Routes.Select(r => r.Port).ToHashSet();
+        for (int port = FirstPort; port < FirstPort + 200; port++)
+            if (!used.Contains(port) && PortFree(port)) return port;
+        var l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        int any = ((IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+        return any;
+    }
+
+    static string Tail(string text, int max) => text.Length <= max ? text : "…" + text[^max..];
+}

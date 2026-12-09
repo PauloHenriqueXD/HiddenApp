@@ -46,6 +46,7 @@ internal static class Program
         }) { IsBackground = true }.Start();
 
         Application.Run(form);
+        RouteManager.StopAll(); // não deixa túnel aberto depois de sair
 
         // "Desinstalar" com a opção de apagar os dados: só depois que tudo fechou (nada salva de novo)
         if (WipeDataOnExit)

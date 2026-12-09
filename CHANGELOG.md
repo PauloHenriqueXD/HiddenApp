@@ -7,6 +7,12 @@ e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Novidades
+- **Aba Rotas** com duas partes:
+  - **Sair por outro lugar (VPN só no navegador):** importe um arquivo WireGuard (`.conf` — o ProtonVPN grátis fornece um) e abra uma cópia do navegador saindo por ele. O site vê outro país, enquanto o jogo, o navegador normal e o resto do PC continuam na sua internet. Sem driver e sem instalar nada no Windows: o HiddenApp usa o wireproxy (código aberto, compilado do código oficial e embutido no programa) como um proxy local. Funciona com Chrome, Edge, Brave, Opera, Vivaldi e Firefox, já protegido contra vazamento do endereço real (WebRTC). Tem "Testar país" para conferir de onde você aparece.
+  - **Diagnóstico:** escolha um programa conectado (ex.: o jogo) e veja o ping ao vivo num gráfico, a média, a variação e a perda de pacotes até o servidor. "Ver caminho" mostra salto a salto onde o atraso aparece (sua rede, operadora ou servidor) e explica o resultado em português simples.
+- **Abrir cópia bloqueável** ganhou o campo "Sair para a internet por", para escolher uma rota da aba Rotas.
+
 ### Correções
 - **"Não foi possível verificar atualizações: o GitHub limitou as consultas":** a API do GitHub aceita só 60 consultas por hora por conexão de internet (compartilhadas por todos os computadores da mesma rede). Quando isso acontece, o HiddenApp agora confere a versão pela página pública de lançamentos, que não tem esse limite, e baixa o `.exe` e o `.sha256` pelos links diretos (a conferência de segurança continua igual).
 

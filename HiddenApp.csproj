@@ -34,4 +34,10 @@
     <EmbeddedResource Include="Lang\zh-CN.json" LogicalName="lang.zh-CN.json" />
   </ItemGroup>
 
+  <ItemGroup Condition="Exists('Assets\wireproxy.exe')">
+    <!-- Aba Rotas: wireproxy (licença ISC), compilado do código oficial por tools\build-wireproxy.ps1
+         ou pelo workflow de publicação. Sem ele o app compila normal, só a aba Rotas avisa que falta. -->
+    <EmbeddedResource Include="Assets\wireproxy.exe" LogicalName="wireproxy.exe" />
+  </ItemGroup>
+
 </Project>

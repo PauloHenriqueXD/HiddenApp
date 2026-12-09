@@ -16,3 +16,7 @@ MainForm.resx
 
 # Script e log locais de configuração do Git
 configurar-git.*
+
+# Aba Rotas: wireproxy é compilado na hora (tools/build-wireproxy.ps1 ou workflow), não vai para o Git
+Assets/wireproxy.exe
+Assets/wireproxy-LICENSE.txt

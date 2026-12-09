@@ -22,6 +22,14 @@ nem contas.
 - **Gatilho pelo botão do mouse:** enquanto uma macro com gatilho no mouse está aguardando, o programa monitora
   apenas qual botão foi apertado e em qual janela, para iniciar a macro. Nada é gravado nem enviado,
   e o monitoramento termina quando a macro é parada.
+- **Rotas (VPN só no navegador):** os arquivos `.conf` que você importa (eles têm a chave da sua VPN) ficam só em
+  `%AppData%\HiddenApp\routes\` e nunca são enviados ao autor do HiddenApp. Quando uma cópia do navegador sai por uma
+  rota, o componente wireproxy (código aberto, embutido no programa) conecta direto no servidor da VPN que você
+  escolheu; o provedor da VPN vê o seu endereço IP e o tráfego dessa cópia segue a política de privacidade dele.
+  "Testar país" consulta `www.cloudflare.com/cdn-cgi/trace` pela rota, só quando você clica. Nada é instalado no
+  Windows para isso (sem placa de rede virtual e sem mudar as rotas do sistema).
+- **Diagnóstico:** "Medir ping" e "Ver caminho" mandam pacotes de ping (ICMP) só para o endereço que você escolher,
+  enquanto a medição estiver ligada. A lista de programas vem das conexões abertas do próprio Windows; nada é enviado.
 - **O que o programa muda no Windows:** regras do Firewall do Windows (nome `HiddenApp - ...`), a pasta
   `HiddenAppClones` na raiz dos discos (cópias bloqueáveis) e, se você ativar, a tarefa agendada
   `HiddenApp`. Tudo pode ser desfeito em **Atualizações ▾ → Desinstalar (remover tudo do computador)**.
@@ -36,6 +44,10 @@ sees the connection's IP address). The "Feedback" and "Support" buttons only ope
 form is prefilled only with the HiddenApp version, Windows version and language. "Share with the community"
 only opens a public GitHub form prefilled with the chosen macro (name, steps including typed texts, mode, repeats
 and the program's .exe name — never its folder, the window title or the schedule); nothing is published unless you
-confirm it on GitHub, and what you publish is visible to anyone. The program changes
+confirm it on GitHub, and what you publish is visible to anyone. Routes: imported `.conf` files (they contain your
+VPN key) stay only in `%AppData%\HiddenApp\routes\`; a browser copy using a route connects through the bundled
+open-source wireproxy directly to the VPN server you chose (your VPN provider sees your IP), "Test country" queries
+`www.cloudflare.com/cdn-cgi/trace` only when clicked, and nothing is installed in Windows for it. Diagnostics only sends
+ping (ICMP) packets to the address you pick while measuring. The program changes
 Windows Firewall rules (`HiddenApp - ...`), the `HiddenAppClones` folder and, if enabled, the `HiddenApp`
 scheduled task — all of which can be undone with **Updates ▾ → Uninstall (remove everything)**.

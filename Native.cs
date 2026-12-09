@@ -405,6 +405,36 @@ internal static class Native
         return killed;
     }
 
+    /// <summary>Conexão TCP (IPv4) estabelecida de um processo com outro computador.</summary>
+    public readonly record struct TcpConnection(uint Pid, System.Net.IPAddress Remote, int RemotePort);
+
+    /// <summary>Conexões TCP IPv4 estabelecidas (aba Rotas → Diagnóstico).</summary>
+    public static List<TcpConnection> GetTcpConnections()
+    {
+        var list = new List<TcpConnection>();
+        int size = 0;
+        GetExtendedTcpTable(IntPtr.Zero, ref size, false, AF_INET, TCP_TABLE_OWNER_PID_ALL, 0);
+        if (size <= 0) return list;
+        IntPtr buf = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (GetExtendedTcpTable(buf, ref size, false, AF_INET, TCP_TABLE_OWNER_PID_ALL, 0) != 0) return list;
+            int count = Marshal.ReadInt32(buf);
+            int rowSize = Marshal.SizeOf<MIB_TCPROW_OWNER_PID>();
+            IntPtr ptr = buf + 4;
+            for (int i = 0; i < count; i++, ptr += rowSize)
+            {
+                var r = Marshal.PtrToStructure<MIB_TCPROW_OWNER_PID>(ptr);
+                if (r.state != 5) continue; // 5 = ESTABLISHED
+                var ip = new System.Net.IPAddress(r.remoteAddr);
+                int port = (int)(((r.remotePort & 0xFF) << 8) | ((r.remotePort >> 8) & 0xFF));
+                list.Add(new TcpConnection(r.owningPid, ip, port));
+            }
+        }
+        finally { Marshal.FreeHGlobal(buf); }
+        return list;
+    }
+
     // ---------- Gancho global do mouse (gatilho por botão do mouse) ----------
     const int WH_MOUSE_LL = 14;
     const uint WM_XBUTTONDOWN = 0x020B, WM_XBUTTONUP = 0x020C;

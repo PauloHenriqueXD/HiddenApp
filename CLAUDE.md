@@ -42,6 +42,9 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 | `AppSettings.cs` | Preferências em `%AppData%\HiddenApp\settings.json` (tema, favoritos, betas, última versão perguntada) |
 | `UpdateManager.cs` | `SemVer`; consulta ao GitHub Releases, download, verificação SHA-256 e troca do .exe |
 | `UpdateDialog.cs` | Diálogo "Nova versão disponível" com novidades e progresso do download |
+| `RoutesPage.cs` | Aba "Rotas": cartão "Sair por outro lugar" (rotas/VPN, abrir navegador pela rota) e "Diagnóstico" (ping ao vivo com `PingGraph`, caminho salto a salto, veredito) |
+| `RouteManager.cs` | Rotas (`RouteInfo` em `settings.json`, `.conf` em `%AppData%\HiddenApp\routes`), liga/desliga o wireproxy, argumentos de proxy das cópias (`PrepareLaunch`), teste de país |
+| `tools/build-wireproxy.ps1` | Compila o wireproxy (versão em `tools/wireproxy.version`) para `Assets\wireproxy.exe`, embutido pelo csproj se existir |
 | `AutoClickPage.cs` | Aba "Macro": caixa de seleção de macros (`_macroList`, owner-draw; favoritas no topo, ordem manual), configuração (alvo, modo, loop, agendamento), passos, prévia clicável; timer que dispara macros agendadas |
 | `Macro.cs` | Modelos `Macro`/`MacroStep` (passo = clique em posição relativa 0–1 ou tecla) e `MacroStore` (`macros.json`) |
 | `ClickRunner.cs` | Executa macros numa thread: cliques e teclas no modo segundo plano (`PostMessage`) ou real (`SendInput`), loop, segurar, pausas de segurança; acha a janela alvo e captura a posição do mouse |
@@ -229,6 +232,19 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   entra com `textContent`, nunca `innerHTML`. No app, "⋯ → Compartilhar na comunidade" usa `MacroStore.ToShareJson`
   (tira caminho completo do .exe, título da janela, agendamento e favorito) e `Feedback.OpenMacroShare` (preenche pela URL;
   se passar de ~7000 caracteres, copia o conteúdo para a pessoa colar).
+- **Rotas (VPN só numa cópia do navegador):** o wireproxy (Go, ISC, `THIRD-PARTY-NOTICES.md`) é compilado do código oficial pelo
+  workflow (`tools/build-wireproxy.ps1`, precisa de Go) e embutido como recurso `wireproxy.exe` **só se `Assets\wireproxy.exe` existir**
+  (está no `.gitignore`; build do VS sem ele compila, e a aba avisa). Na execução é extraído para `%AppData%\HiddenApp\bin`.
+  Cada rota = um processo `wireproxy -s -c <id>.wireproxy.conf` (`WGConfig = <id>.conf` + `[Socks5] BindAddress = 127.0.0.1:<porta>`),
+  **um por rota** (a mesma chave WireGuard em dois processos derruba a conexão). A rota da cópia fica em `_HiddenApp.json` (`Route`);
+  `CloneManager.Launch` chama `RouteManager.PrepareLaunch`, que liga o túnel e acrescenta `--proxy-server=socks5://...`,
+  `--host-resolver-rules` (DNS pelo túnel) e `--force-webrtc-ip-handling-policy` (Chromium) ou grava `user.js` no perfil (Firefox).
+  **Cópia bloqueada nunca usa a rota**, e bloquear uma cópia com rota **desliga a rota** (`BlockPath`): o firewall bloqueia a cópia,
+  não o wireproxy. Rotas sem cópia aberta desligam sozinhas (`StopUnused`, a cada 15 s), exceto as ligadas no botão "Ligar".
+  `StopAll` ao sair, no "Desinstalar" e no fim do `Program.Main`; `KillOrphans` ao iniciar. "Testar país" usa `cloudflare.com/cdn-cgi/trace`.
+- **Diagnóstico:** conexões vêm de `Native.GetTcpConnections` (TCP IPv4 ESTABLISHED, IPs públicos); servidor provável = porta diferente
+  de 80/443 e mais conexões. Ping com `System.Net.NetworkInformation.Ping` a cada 1 s (para ao esconder a aba). No caminho, o tempo
+  de saltos intermediários é medido com `Stopwatch` (o .NET só preenche `RoundtripTime` quando o status é `Success`).
 - **Desinstalar** (`MainForm.Uninstall`): `UnblockAll` **antes** de `DeleteAllClones`, depois `FirewallManager.RemoveAllRules`
   (PowerShell, apaga sobras `HiddenApp - *`) e a tarefa de inicialização. Os dados em `%AppData%\HiddenApp` só são
   apagados no fim do `Program.Main` (`WipeDataOnExit`), quando nada mais salva. Algo novo que o app crie no sistema
@@ -249,6 +265,7 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 | Teclas de atalho, aba e última macro | `%AppData%\HiddenApp\settings.json` (`HotkeyStart/Stop/Capture`, `LastTab`, `LastMacroId`) |
 | Idioma | `%AppData%\HiddenApp\settings.json` (`Language`: `auto`, `pt-BR`, `en`, `zh-CN`) |
 | Inicialização | Tarefa agendada `HiddenApp` (argumento `--tray`) |
+| Rotas | `settings.json` (`Routes`); `.conf` do usuário em `%AppData%\HiddenApp\routes\<id>.conf`; wireproxy em `%AppData%\HiddenApp\bin` |
 
 ## Checklist de teste manual
 
@@ -281,6 +298,9 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
     mesma tecla para iniciar e parar.
 15. Idioma: botão 🌐 → English → reiniciar → janela, balões, menus da bandeja, diálogos e mensagens em inglês;
     repetir com 简体中文 (sem quadradinhos no lugar dos caracteres) e voltar para Português.
+16. Rotas: importar um `.conf` do ProtonVPN grátis → "Testar país" mostra o país do servidor; "Abrir navegador" abre uma cópia
+    saindo pela rota (site tipo "meu ip" mostra o outro país; o navegador normal mostra o Brasil); fechar a cópia → rota desliga
+    sozinha em até 15 s; bloquear a cópia → rota desliga. Diagnóstico: escolher o jogo → ping ao vivo; "Ver caminho" lista os saltos.
 
 ## Versão, changelog e lançamento
 

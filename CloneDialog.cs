@@ -14,12 +14,21 @@ public class CloneDialog : Form
 
     readonly Label _copyHint = new() { AutoSize = true, Margin = new Padding(0, Theme.S(4), 0, 0) };
     readonly Func<string, bool> _isFavorite;
+    readonly ComboBox _route = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = Theme.S(570) };
+    readonly Label _routeHint = new() { AutoSize = true, Margin = new Padding(0, Theme.S(4), 0, 0) };
+    readonly string? _initialRoute;
+
+    /// <summary>Item da lista "Sair para a internet por": internet normal ou uma rota (aba Rotas).</summary>
+    sealed record RouteChoice(string? Id, string Text)
+    {
+        public override string ToString() => Text;
+    }
 
     string _lastExe = "";
     string _lastSuggestedArgs = "";
 
     /// <summary>Item da lista "Qual cópia": nova ou uma existente.</summary>
-    sealed record CopyChoice(int Number, bool IsNew, string Text, string Label, string Args, bool InUse = false)
+    sealed record CopyChoice(int Number, bool IsNew, string Text, string Label, string Args, bool InUse = false, string? Route = null)
     {
         public override string ToString() => Text;
     }
@@ -30,10 +39,13 @@ public class CloneDialog : Form
     public string CopyName => _name.Text.Trim();
     /// <summary>Número da cópia escolhida (nova ou existente).</summary>
     public int CopyNumber => (_copy.SelectedItem as CopyChoice)?.Number ?? 0;
+    /// <summary>Rota escolhida (aba Rotas) ou null para a internet normal.</summary>
+    public string? RouteId => _route.Enabled ? (_route.SelectedItem as RouteChoice)?.Id : null;
 
-    public CloneDialog(string? initialExe, Func<string, bool>? isFavorite = null)
+    public CloneDialog(string? initialExe, Func<string, bool>? isFavorite = null, string? initialRoute = null)
     {
         _isFavorite = isFavorite ?? (_ => false);
+        _initialRoute = RouteManager.Find(initialRoute)?.Id;
         var p = Theme.Current;
         Text = "Abrir cópia bloqueável";
         Icon = Theme.AppIcon;
@@ -47,7 +59,7 @@ public class CloneDialog : Form
         BackColor = p.Surface;
         ForeColor = p.Text;
 
-        foreach (Control c in new Control[] { _exe, _copy, _name, _args })
+        foreach (Control c in new Control[] { _exe, _copy, _name, _args, _route })
         {
             c.BackColor = p.Surface2;
             c.ForeColor = p.Text;
@@ -120,6 +132,21 @@ public class CloneDialog : Form
         _copyHint.MaximumSize = new Size(Theme.S(570), 0);
         _copyHint.ForeColor = p.Muted;
         layout.Controls.Add(_copyHint);
+        layout.Controls.Add(FieldLabel("Sair para a internet por"));
+        _route.Items.Add(new RouteChoice(null, L.T("Internet normal")));
+        foreach (var r in RouteManager.Routes) _route.Items.Add(new RouteChoice(r.Id, L.F("{0} (rota / VPN)", r.Name)));
+        _route.SelectedIndex = 0;
+        _route.SelectedIndexChanged += (_, _) =>
+        {
+            // Escolheu uma rota: a cópia precisa abrir com internet (o bloqueio corta também a rota)
+            if (RouteId != null) _startBlocked.Checked = false;
+            UpdateRouteHint();
+        };
+        _startBlocked.CheckedChanged += (_, _) => UpdateRouteHint();
+        layout.Controls.Add(_route);
+        _routeHint.MaximumSize = new Size(Theme.S(570), 0);
+        _routeHint.ForeColor = p.Muted;
+        layout.Controls.Add(_routeHint);
         layout.Controls.Add(FieldLabel("Nome da cópia (opcional)"));
         layout.Controls.Add(_name);
         layout.Controls.Add(Hint("Ajuda a diferenciar as cópias na lista. Sem nome, ela aparece como \"Cópia 1\", \"Cópia 2\"..."));
@@ -132,8 +159,10 @@ public class CloneDialog : Form
         layout.Controls.Add(buttons);
         Controls.Add(layout);
 
+        if (_initialRoute != null) _startBlocked.Checked = false;
         _exe.Text = initialExe ?? "";
         ProgramChanged();
+        UpdateRouteHint();
         L.Apply(this);
     }
 
@@ -145,6 +174,8 @@ public class CloneDialog : Form
         _lastExe = exe;
 
         _copy.Items.Clear();
+        _route.Enabled = RouteManager.Supports(exe) && _route.Items.Count > 1;
+        UpdateRouteHint();
         if (!File.Exists(exe)) { _copy.Enabled = false; return; }
         _copy.Enabled = true;
 
@@ -158,11 +189,16 @@ public class CloneDialog : Form
             string state = L.T(c.IsBlocked ? "sem internet" : "com internet") + (inUse ? "  ·  " + L.T("aberta") : "");
             bool unnamed = CloneManager.IsUnnamed(c);
             string label = unnamed ? c.Label : $"{c.Label} ({CloneManager.DefaultLabel(c.Number)})";
-            _copy.Items.Add(new CopyChoice(c.Number, false, $"{label}  ·  {state}", unnamed ? "" : c.Label, c.Args, inUse));
+            string? route = CloneManager.RouteOf(c.ExePath);
+            if (RouteManager.Find(route) is RouteInfo ri) state += "  ·  " + ri.Name;
+            _copy.Items.Add(new CopyChoice(c.Number, false, $"{label}  ·  {state}", unnamed ? "" : c.Label, c.Args, inUse, route));
         }
 
         // Reaproveita uma cópia fechada e sem nome em vez de criar outra (só cria quando todas estão em uso)
-        var free = CloneManager.FindFree(existing, running, _isFavorite);
+        // Vindo da aba Rotas: prefere uma cópia livre que já sai por essa rota
+        var free = (_initialRoute == null ? null :
+                       CloneManager.FindFree(existing.Where(c => CloneManager.RouteOf(c.ExePath) == _initialRoute), running, _isFavorite))
+                   ?? CloneManager.FindFree(existing, running, _isFavorite);
         int index = 0;
         if (free != null)
             for (int i = 1; i < _copy.Items.Count; i++)
@@ -175,6 +211,7 @@ public class CloneDialog : Form
     {
         if (_copy.SelectedItem is not CopyChoice choice) return;
         _name.Text = choice.Label;
+        SelectRoute(_initialRoute ?? (choice.IsNew ? null : choice.Route));
         _copyHint.ForeColor = choice.InUse ? Theme.Current.Favorite : Theme.Current.Muted;
         _copyHint.Text = choice.InUse
             ? L.T("Essa cópia já está aberta. Muitos programas só trazem a janela que já existe; para outra janela, escolha uma cópia fechada ou \"Nova cópia\".")
@@ -189,6 +226,31 @@ public class CloneDialog : Form
             : CloneManager.SuggestArgs(ExePath, choice.Number);
         if (!userEdited) _args.Text = suggestion;
         _lastSuggestedArgs = suggestion;
+    }
+
+    void SelectRoute(string? id)
+    {
+        for (int i = 0; i < _route.Items.Count; i++)
+            if (_route.Items[i] is RouteChoice rc && rc.Id == id) { _route.SelectedIndex = i; return; }
+        _route.SelectedIndex = 0;
+    }
+
+    void UpdateRouteHint()
+    {
+        _routeHint.ForeColor = Theme.Current.Muted;
+        if (!RouteManager.Supports(ExePath))
+            _routeHint.Text = L.T("Só navegadores (Chrome, Edge, Brave, Opera, Vivaldi, Firefox) podem sair por uma rota.");
+        else if (_route.Items.Count <= 1)
+            _routeHint.Text = L.T("Para esta cópia parecer de outro país, cadastre uma VPN na aba Rotas.");
+        else if (RouteId != null && _startBlocked.Checked)
+        {
+            _routeHint.ForeColor = Theme.Current.Favorite;
+            _routeHint.Text = L.T("Com \"Abrir a cópia já sem internet\" ligado, a cópia fica sem internet e a rota não é usada.");
+        }
+        else if (RouteId != null)
+            _routeHint.Text = L.T("Só esta cópia sai pela rota (VPN). O resto do PC, jogos e o navegador normal continuam na sua internet.");
+        else
+            _routeHint.Text = L.T("A cópia usa a sua internet normal.");
     }
 
     protected override void OnHandleCreated(EventArgs e)

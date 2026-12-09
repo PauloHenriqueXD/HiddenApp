@@ -66,6 +66,16 @@ jobs:
           "prerelease=$pre" >> $env:GITHUB_OUTPUT
           Write-Host "Versão: $ver  (beta: $pre)"
 
+      - name: Instalar Go (para o wireproxy da aba Rotas)
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache: false
+
+      - name: Compilar o wireproxy do código oficial
+        shell: pwsh
+        run: ./tools/build-wireproxy.ps1
+
       - name: Gerar o executável
         run: dotnet publish HiddenApp.csproj -p:PublishProfile=Portatil -p:Version=${{ steps.ver.outputs.version }}
 

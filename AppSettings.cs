@@ -32,8 +32,15 @@ internal class AppSettings
     public string? LastPromptedVersion { get; set; }
     public DateTime LastPromptedUtc { get; set; }
 
-    static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HiddenApp", "settings.json");
+    // ---------- Rotas ----------
+    /// <summary>Rotas da aba "Rotas" (os .conf ficam em %AppData%\HiddenApp\routes).</summary>
+    public List<RouteInfo> Routes { get; set; } = new();
+
+    /// <summary>Pasta de dados do app (%AppData%\HiddenApp).</summary>
+    public static string DataDir { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HiddenApp");
+
+    static readonly string FilePath = Path.Combine(DataDir, "settings.json");
 
     public static AppSettings Load()
     {
@@ -46,6 +53,7 @@ internal class AppSettings
                 var keys = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 foreach (var (path, key) in s.FavoriteHotkeys ?? new()) keys[path] = key;
                 s.FavoriteHotkeys = keys;
+                s.Routes ??= new();
                 return s;
             }
         }

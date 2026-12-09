@@ -67,7 +67,9 @@ public class MainForm : Form
     readonly Panel _tabBar = new() { Dock = DockStyle.Top, Height = Theme.S(44) };
     readonly TabButton _tabInternet = new("Internet");
     readonly TabButton _tabClicker = new("Macro");
+    readonly TabButton _tabRoutes = new("Rotas");
     AutoClickPage _autoClick = null!;
+    RoutesPage _routes = null!;
     const int HotkeyIdStart = 1, HotkeyIdStop = 2, HotkeyIdCapture = 3;
     /// <summary>Teclas de internet dos favoritos: ids a partir daqui (o limite do Windows para apps é 0xBFFF).</summary>
     const int FirstFavoriteHotkeyId = 40000;
@@ -89,6 +91,8 @@ public class MainForm : Form
     {
         _allowShow = !startInTray;
         _autoClick = new AutoClickPage(_settings, _tips) { Visible = false };
+        RouteManager.Init(_settings);
+        _routes = new RoutesPage(_settings, _tips) { Visible = false };
         _justUpdated = justUpdated;
 
         Text = "HiddenApp";
@@ -129,6 +133,7 @@ public class MainForm : Form
         BuildTabs();
         Controls.Add(_body);
         Controls.Add(_autoClick);
+        Controls.Add(_routes);
         Controls.Add(_statusBar);
         Controls.Add(_tabBar);
         Controls.Add(_header);
@@ -454,6 +459,7 @@ public class MainForm : Form
         _header.BackColor = p.Surface;
         _tabBar.BackColor = p.Surface;
         _autoClick.ApplyTheme();
+        _routes.ApplyTheme();
         _appTitle.ForeColor = p.Text;
         _appSubtitle.ForeColor = p.Muted;
         _versionLabel.ForeColor = p.Muted;
@@ -501,11 +507,17 @@ public class MainForm : Form
         var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Padding = new Padding(Theme.S(14), Theme.S(2), 0, 0) };
         flow.Controls.Add(_tabInternet);
         flow.Controls.Add(_tabClicker);
+        flow.Controls.Add(_tabRoutes);
         _tabBar.Controls.Add(flow);
         _tabBar.Paint += (_, e) => { using var pen = new Pen(Theme.Current.Border); e.Graphics.DrawLine(pen, 0, _tabBar.Height - 1, _tabBar.Width, _tabBar.Height - 1); };
         _tabBar.Padding = new Padding(0, 0, 0, 1);
         _tabInternet.Click += (_, _) => SelectTab(0);
         _tabClicker.Click += (_, _) => SelectTab(1);
+        _tabRoutes.Click += (_, _) => SelectTab(2);
+        _tips.Set(_tabRoutes, "Rotas",
+            "Fazer só um navegador sair por uma VPN (parecer de outro país) sem mexer no resto do PC, e medir o ping e o caminho até o servidor de um jogo.");
+        _routes.StatusMessage += SetStatus;
+        _routes.OpenBrowserRequested += (exe, route) => OpenClone(exe, route);
         _tips.Set(_tabInternet, "Internet", "Bloquear e liberar a internet de programas, cópias bloqueáveis e favoritos.");
         _tips.Set(_tabClicker, "Macro",
             "Macros que clicam e apertam teclas sozinhas numa janela, em loop — na hora ou num horário agendado. Iniciar, parar e capturar ponto têm teclas de atalho.");
@@ -524,15 +536,19 @@ public class MainForm : Form
 
     void SelectTab(int index)
     {
-        index = index == 1 ? 1 : 0;
+        index = index is 1 or 2 ? index : 0;
         _tabInternet.Selected = index == 0;
         _tabClicker.Selected = index == 1;
+        _tabRoutes.Selected = index == 2;
         _body.Visible = index == 0;
         _autoClick.Visible = index == 1;
+        _routes.Visible = index == 2;
         if (_settings.LastTab != index) { _settings.LastTab = index; _settings.Save(); }
         if (index == 0) { RefreshAll(); }
         SetStatus(index == 0
             ? "Selecione uma janela e clique em \"Bloquear internet\". Passe o mouse nos botões para ver o que cada um faz."
+            : index == 2
+            ? "Rotas: importe uma VPN (.conf) para abrir um navegador por ela, ou meça o ping e o caminho até o servidor de um jogo."
             : $"Macro: crie uma macro, escolha a janela alvo e adicione os passos (cliques e teclas). {HotkeyBox.Describe((Keys)_settings.HotkeyStart)} inicia, {HotkeyBox.Describe((Keys)_settings.HotkeyStop)} para.");
     }
 
@@ -854,6 +870,7 @@ public class MainForm : Form
     void ExitApp()
     {
         _autoClick.StopRunning();
+        RouteManager.StopAll();
         UnregisterHotkeys();
         _exiting = true;
         _tray.Visible = false;
@@ -1056,6 +1073,7 @@ public class MainForm : Form
 
         Cursor = Cursors.WaitCursor;
         _autoClick.StopRunning();
+        RouteManager.StopAll(); // os arquivos das rotas ficam em %AppData%\HiddenApp (apagados com os dados)
         int inUse;
         try
         {
@@ -1423,8 +1441,12 @@ public class MainForm : Form
             FirewallManager.Block(path);
             // Derruba também as conexões que já estavam abertas
             int killed = Native.KillTcpConnections(WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(path)));
+            // Cópia saindo por uma rota: o firewall não pega o túnel (é outro programa), então desliga a rota também
+            bool routeOff = CloneManager.RouteOf(path) is string routeId && RouteManager.IsRunning(routeId);
+            if (routeOff) RouteManager.Stop(CloneManager.RouteOf(path)!);
             SetStatus(L.F("Internet bloqueada para {0}.", name) +
-                      (killed > 0 ? " " + L.F("({0} conexão(ões) aberta(s) derrubada(s))", killed) : ""));
+                      (killed > 0 ? " " + L.F("({0} conexão(ões) aberta(s) derrubada(s))", killed) : "") +
+                      (routeOff ? " " + L.T("A rota dela também foi desligada.") : ""));
         }
         catch (Exception ex)
         {
@@ -1522,12 +1544,12 @@ public class MainForm : Form
     }
 
     // ---------- Cópia bloqueável (hard links) ----------
-    async void OpenClone(string? program = null)
+    async void OpenClone(string? program = null, string? route = null)
     {
         string? initial = program ?? SelectedWindow?.ExePath;
         if (CloneManager.IsClone(initial)) initial = null;
 
-        using var dlg = new CloneDialog(initial, IsFavorite);
+        using var dlg = new CloneDialog(initial, IsFavorite, route);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         string exe = dlg.ExePath, args = dlg.Arguments, copyName = dlg.CopyName;
         int copyNumber = dlg.CopyNumber;
@@ -1550,6 +1572,7 @@ public class MainForm : Form
             var progress = new Progress<string>(SetStatus);
             var res = await Task.Run(() => CloneManager.CreateOrUpdate(exe, copyNumber, progress));
             CloneManager.SaveMeta(res.CloneExe, copyName, args, exe);
+            CloneManager.SetRoute(res.CloneExe, dlg.RouteId);
 
             if (startBlocked)
             {

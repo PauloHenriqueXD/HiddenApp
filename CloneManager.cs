@@ -38,10 +38,12 @@ internal static class CloneManager
         public string? Args { get; set; }
         /// <summary>Caminho do programa original (cópias antigas não têm).</summary>
         public string? Source { get; set; }
+        /// <summary>Rota (aba Rotas) por onde a cópia sai para a internet; null = internet normal.</summary>
+        public string? Route { get; set; }
     }
 
     /// <summary>Uma cópia de qualquer programa, para a janela "Gerenciar cópias".</summary>
-    public record AnyClone(string Dir, int Number, string ExePath, string Label, bool Named, string? Source, bool InUse)
+    public record AnyClone(string Dir, int Number, string ExePath, string Label, bool Named, string? Source, bool InUse, string? Route = null)
     {
         public bool IsBlocked => FirewallManager.IsBlocked(ExePath);
         /// <summary>Nome do programa sem o .exe (ex.: "chrome").</summary>
@@ -172,7 +174,7 @@ internal static class CloneManager
                         Path.GetFileNameWithoutExtension(f).Equals(folder[..m.Index], StringComparison.OrdinalIgnoreCase)) ?? exe;
                 }
                 string label = LabelFrom(meta, number);
-                list.Add(new AnyClone(dir, number, exe, label, !string.IsNullOrWhiteSpace(meta.Label), meta.Source, IsInUse(dir, running)));
+                list.Add(new AnyClone(dir, number, exe, label, !string.IsNullOrWhiteSpace(meta.Label), meta.Source, IsInUse(dir, running), meta.Route));
             }
         }
         return list.OrderBy(c => c.ProgramName, StringComparer.OrdinalIgnoreCase).ThenBy(c => c.Number).ToList();
@@ -206,6 +208,26 @@ internal static class CloneManager
     /// <summary>Argumentos usados da última vez para abrir esta cópia.</summary>
     public static string ArgsOf(string cloneExePath) => ReadMeta(CloneDirOf(cloneExePath)).Args ?? "";
 
+    /// <summary>Rota da cópia (id da aba Rotas) ou null se ela sai pela internet normal.</summary>
+    public static string? RouteOf(string? cloneExePath) =>
+        IsClone(cloneExePath) ? ReadMeta(CloneDirOf(cloneExePath!)).Route : null;
+
+    /// <summary>Define por qual rota a cópia sai (null = internet normal).</summary>
+    public static void SetRoute(string cloneExePath, string? routeId)
+    {
+        try
+        {
+            string dir = CloneDirOf(cloneExePath);
+            var meta = ReadMeta(dir);
+            meta.Route = string.IsNullOrEmpty(routeId) ? null : routeId;
+            File.WriteAllText(Path.Combine(dir, MetaFileName), JsonSerializer.Serialize(meta));
+        }
+        catch { }
+    }
+
+    /// <summary>Pasta de perfil da cópia (usada pelos navegadores com perfil próprio).</summary>
+    public static string ProfileDirOf(string cloneExePath) => Path.Combine(CloneDirOf(cloneExePath), DataDirName);
+
     static string LabelFrom(CloneMeta meta, int number) =>
         string.IsNullOrWhiteSpace(meta.Label) ? DefaultLabel(number) : meta.Label.Trim();
 
@@ -228,8 +250,9 @@ internal static class CloneManager
     {
         try
         {
-            source ??= ReadMeta(CloneDirOf(cloneExePath)).Source;
-            var meta = new CloneMeta { Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim(), Args = args, Source = source };
+            var old = ReadMeta(CloneDirOf(cloneExePath));
+            source ??= old.Source;
+            var meta = new CloneMeta { Label = string.IsNullOrWhiteSpace(label) ? null : label.Trim(), Args = args, Source = source, Route = old.Route };
             File.WriteAllText(Path.Combine(CloneDirOf(cloneExePath), MetaFileName), JsonSerializer.Serialize(meta));
         }
         catch { }
@@ -317,6 +340,9 @@ internal static class CloneManager
         // Firefox exige que a pasta do perfil exista
         if (args.Contains(DataDirName))
             Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(cloneExe)!, DataDirName));
+
+        // Cópia que sai por uma rota (aba Rotas): liga o túnel e aponta o navegador para ele
+        args = RouteManager.PrepareLaunch(cloneExe, args);
 
         string workDir = Path.GetDirectoryName(cloneExe)!;
         int pid = Native.StartUnelevated(cloneExe, args, workDir);

@@ -752,5 +752,19 @@
  "cópia de {0}": "{0} 的副本",
  "Estes programas estão usando a rota \"{0}\": {1}.\n\nSim: fecha eles e reabre na sua internet normal (cópias do navegador só fecham; o navegador normal continua).\nNão: só desliga a rota (eles ficam sem internet até você fechar e abrir de novo).": "以下程序正在使用线路“{0}”：{1}。\n\n是：关闭它们并在你的普通网络上重新打开（浏览器副本只会关闭，普通浏览器继续运行）。\n否：只关闭线路（在你关闭并重新打开它们之前，它们将没有网络）。",
  "Rota \"{0}\" desligada. Os programas voltaram para a sua internet normal.": "线路“{0}”已关闭。程序已回到你的普通网络。",
- "Rota \"{0}\" desligada.": "线路“{0}”已关闭。"
+ "Rota \"{0}\" desligada.": "线路“{0}”已关闭。",
+ "O serviço do Firewall do Windows está parado. Sem ele, nenhuma regra de bloqueio vale.": "Windows 防火墙服务已停止。没有它，任何阻止规则都不会生效。",
+ "O Firewall do Windows está desligado para a rede que você está usando (rede {0}). Sem ele, o bloqueio não vale.": "你正在使用的网络（{0}网络）已关闭 Windows 防火墙。没有它，阻止不会生效。",
+ "Uma política do Windows (comum em PCs de empresa) manda ignorar regras criadas por programas na rede {0}.": "一项 Windows 策略（公司电脑常见）要求在{0}网络上忽略程序创建的规则。",
+ "O antivírus \"{0}\" tem firewall próprio e pode estar no lugar do Firewall do Windows. Nesse caso, bloqueie o programa no firewall do {0} ou desligue o firewall dele.": "杀毒软件“{0}”自带防火墙，可能取代了 Windows 防火墙。这种情况下，请在 {0} 的防火墙中阻止该程序，或关闭它的防火墙。",
+ "pública": "公用",
+ "privada": "专用",
+ "de domínio": "域",
+ "Atenção: {0} aparece como bloqueado, mas continua conectado à internet. O bloqueio não está valendo neste PC.": "注意：{0} 显示为已阻止，但仍然连接着互联网。阻止在这台电脑上没有生效。",
+ "Atenção: o bloqueio pode não valer neste PC.": "注意：阻止可能在这台电脑上不起作用。",
+ "O que encontramos:": "我们发现：",
+ "Causas comuns: um antivírus com firewall próprio (Kaspersky, ESET, Norton, Avast, McAfee...) ou o Firewall do Windows desligado em Segurança do Windows → Firewall e proteção de rede.": "常见原因：带有自带防火墙的杀毒软件（卡巴斯基、ESET、诺顿、Avast、迈克菲……），或在“Windows 安全中心 → 防火墙和网络保护”中关闭了 Windows 防火墙。",
+ "Ligar o Firewall do Windows agora?": "现在开启 Windows 防火墙吗？",
+ "Firewall do Windows ligado. Internet bloqueada para {0}.": "已开启 Windows 防火墙。已阻止 {0} 的网络。",
+ "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "无法开启 Windows 防火墙。请在“Windows 安全中心 → 防火墙和网络保护”中开启。"
 }

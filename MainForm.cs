@@ -1453,9 +1453,65 @@ public class MainForm : Form
         catch (Exception ex)
         {
             Msg.Show(ex.Message, "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
         }
-        finally { Cursor = Cursors.Default; }
-        RefreshAll();
+        finally { Cursor = Cursors.Default; RefreshAll(); }
+        _ = VerifyBlockAsync(path, name);
+    }
+
+    readonly HashSet<string> _firewallWarned = new();
+    bool _verifyingBlock;
+
+    /// <summary>
+    /// Confere se o bloqueio está valendo de verdade: o netsh cria a regra mesmo com o firewall desligado ou com um
+    /// antivírus no lugar dele. Avisa se o programa continua conectado ou se o firewall tem algum problema (uma vez por problema).
+    /// </summary>
+    async Task VerifyBlockAsync(string path, string name)
+    {
+        if (_verifyingBlock) return;
+        _verifyingBlock = true;
+        try
+        {
+            var healthTask = FirewallHealth.CheckAsync();
+            await Task.Delay(5000); // tempo para o programa tentar reconectar
+            if (!FirewallManager.IsBlocked(path)) return;
+            var pids = WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(path));
+            bool connected = await Task.Run(() => Native.GetTcpConnections().Any(c => pids.Contains(c.Pid) && RouteManager.IsPublic(c.Remote)));
+            var report = await healthTask;
+            var fresh = report?.Problems.Where(p => !_firewallWarned.Contains(p)).ToList() ?? new List<string>();
+            if (!connected && fresh.Count == 0) return;
+            foreach (var p in fresh) _firewallWarned.Add(p);
+
+            var text = new System.Text.StringBuilder();
+            text.Append(connected
+                ? L.F("Atenção: {0} aparece como bloqueado, mas continua conectado à internet. O bloqueio não está valendo neste PC.", name)
+                : L.T("Atenção: o bloqueio pode não valer neste PC."));
+            var problems = report?.Problems ?? new List<string>();
+            if (problems.Count > 0)
+            {
+                text.Append("\n\n").Append(L.T("O que encontramos:"));
+                foreach (var p in problems) text.Append("\n• ").Append(p);
+            }
+            else if (connected)
+                text.Append("\n\n").Append(L.T("Causas comuns: um antivírus com firewall próprio (Kaspersky, ESET, Norton, Avast, McAfee...) ou o Firewall do Windows desligado em Segurança do Windows → Firewall e proteção de rede."));
+
+            if (report?.CanTurnOn == true)
+            {
+                text.Append("\n\n").Append(L.T("Ligar o Firewall do Windows agora?"));
+                if (Msg.Show(text.ToString(), "HiddenApp", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                if (await Task.Run(FirewallHealth.TurnOn))
+                {
+                    Native.KillTcpConnections(WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(path)));
+                    _firewallWarned.Clear();
+                    SetStatus(L.F("Firewall do Windows ligado. Internet bloqueada para {0}.", name));
+                }
+                else Msg.Show(L.T("Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede."),
+                    "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            else Msg.Show(text.ToString(), "HiddenApp", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch { }
+        finally { _verifyingBlock = false; }
     }
 
     void UnblockPath(string path)
@@ -1596,6 +1652,7 @@ public class MainForm : Form
             bool running = WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(res.CloneExe)).Count > 0;
             if (running && !startBlocked && RouteManager.Find(CloneManager.RouteOf(res.CloneExe)) is RouteInfo usedRoute)
                 await CheckRouteObeyed(res.CloneExe, usedRoute);
+            if (running && startBlocked) _ = VerifyBlockAsync(res.CloneExe, CloneManager.LabelOf(res.CloneExe));
             if (!running)
             {
                 Msg.Show(

@@ -116,6 +116,11 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 - **Gerenciar cópias** (`ClonesDialog`, botão na lista de bloqueados): lista `CloneManager.ListAllClones()` de todos os discos.
   Apagar passa por `MainForm.DeleteCloneEntries`: pula as abertas, tira as regras **antes** de apagar a pasta, devolve o
   bloqueio se a exclusão falhar e remove favoritos/teclas de internet que apontavam para dentro da cópia.
+- **"Bloqueado" que não bloqueia:** o `netsh` cria a regra (código 0) mesmo com o Firewall do Windows desligado no perfil da rede atual,
+  com antivírus de firewall próprio (`root/SecurityCenter2 FirewallProduct`) ou com política `AllowLocalFirewallRules=False`.
+  `MainForm.VerifyBlockAsync` roda depois de cada bloqueio (e ao abrir cópia já bloqueada): espera 5 s, procura conexões TCP com IP
+  público dos PIDs do programa e lê o estado por `FirewallHealth.CheckAsync` (PowerShell com saída JSON de nomes de enum, não texto
+  localizado). Avisa uma vez por problema na sessão; com firewall desligado e sem antivírus, oferece `netsh advfirewall set allprofiles state on`.
 - **Bloquear uma cópia bloqueia todos os `.exe` da pasta da cópia** (`FirewallManager.TargetsFor`),
   porque muitos apps usam launcher + outro executável. Ao apagar cópias, as regras precisam ser
   removidas **antes** de apagar a pasta (depois não dá para listar os .exe).

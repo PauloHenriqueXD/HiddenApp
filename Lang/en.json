@@ -752,5 +752,19 @@
  "cópia de {0}": "copy of {0}",
  "Estes programas estão usando a rota \"{0}\": {1}.\n\nSim: fecha eles e reabre na sua internet normal (cópias do navegador só fecham; o navegador normal continua).\nNão: só desliga a rota (eles ficam sem internet até você fechar e abrir de novo).": "These programs are using route \"{0}\": {1}.\n\nYes: closes them and reopens them on your normal internet (browser copies just close; your normal browser keeps running).\nNo: only turns off the route (they stay without internet until you close and reopen them).",
  "Rota \"{0}\" desligada. Os programas voltaram para a sua internet normal.": "Route \"{0}\" turned off. The programs are back on your normal internet.",
- "Rota \"{0}\" desligada.": "Route \"{0}\" turned off."
+ "Rota \"{0}\" desligada.": "Route \"{0}\" turned off.",
+ "O serviço do Firewall do Windows está parado. Sem ele, nenhuma regra de bloqueio vale.": "The Windows Firewall service is stopped. Without it, no block rule works.",
+ "O Firewall do Windows está desligado para a rede que você está usando (rede {0}). Sem ele, o bloqueio não vale.": "Windows Firewall is turned off for the network you are using ({0} network). Without it, blocking doesn't work.",
+ "Uma política do Windows (comum em PCs de empresa) manda ignorar regras criadas por programas na rede {0}.": "A Windows policy (common on company PCs) tells Windows to ignore rules created by programs on the {0} network.",
+ "O antivírus \"{0}\" tem firewall próprio e pode estar no lugar do Firewall do Windows. Nesse caso, bloqueie o programa no firewall do {0} ou desligue o firewall dele.": "The antivirus \"{0}\" has its own firewall and may be replacing Windows Firewall. In that case, block the program in {0}'s firewall or turn its firewall off.",
+ "pública": "public",
+ "privada": "private",
+ "de domínio": "domain",
+ "Atenção: {0} aparece como bloqueado, mas continua conectado à internet. O bloqueio não está valendo neste PC.": "Warning: {0} shows as blocked, but it is still connected to the internet. Blocking isn't working on this PC.",
+ "Atenção: o bloqueio pode não valer neste PC.": "Warning: blocking may not work on this PC.",
+ "O que encontramos:": "What we found:",
+ "Causas comuns: um antivírus com firewall próprio (Kaspersky, ESET, Norton, Avast, McAfee...) ou o Firewall do Windows desligado em Segurança do Windows → Firewall e proteção de rede.": "Common causes: an antivirus with its own firewall (Kaspersky, ESET, Norton, Avast, McAfee...) or Windows Firewall turned off in Windows Security → Firewall & network protection.",
+ "Ligar o Firewall do Windows agora?": "Turn on Windows Firewall now?",
+ "Firewall do Windows ligado. Internet bloqueada para {0}.": "Windows Firewall turned on. Internet blocked for {0}.",
+ "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "Couldn't turn on Windows Firewall. Turn it on in Windows Security → Firewall & network protection."
 }

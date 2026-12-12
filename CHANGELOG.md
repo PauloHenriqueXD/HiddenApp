@@ -7,6 +7,9 @@ e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Correções
+- **"Diz que está bloqueado, mas a internet continua":** em alguns PCs o Firewall do Windows está desligado, um antivírus (Kaspersky, ESET, Norton, Avast...) usa um firewall próprio no lugar dele ou uma política da empresa ignora regras locais. O Windows aceita criar a regra mesmo assim e o programa aparecia como bloqueado sem estar. Agora, alguns segundos depois de bloquear, o HiddenApp confere se o programa continua conectado e qual é o estado do firewall, explica o que encontrou e, se o Firewall do Windows estiver desligado, oferece ligá-lo na hora.
+
 ## [2.9.0] - 2026-12-09
 
 ### Novidades

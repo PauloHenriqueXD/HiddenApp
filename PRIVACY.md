@@ -33,7 +33,8 @@ nem contas.
   atualizar pelo proxy, e devolve os valores anteriores quando ele fecha (ou no "Desinstalar").
 - **Diagnóstico:** "Medir ping" e "Ver caminho" mandam pacotes de ping (ICMP) só para o endereço que você escolher,
   enquanto a medição estiver ligada. A lista de programas vem das conexões abertas do próprio Windows; nada é enviado.
-- **O que o programa muda no Windows:** regras do Firewall do Windows (nome `HiddenApp - ...`), a pasta
+- **O que o programa muda no Windows:** regras do Firewall do Windows (nome `HiddenApp - ...`), filtros de bloqueio na Plataforma de Filtragem
+  do Windows (subcamada "HiddenApp"; valem mesmo com o firewall desligado), a pasta
   `HiddenAppClones` na raiz dos discos (cópias bloqueáveis) e, se você ativar, a tarefa agendada
   `HiddenApp`. Tudo pode ser desfeito em **Atualizações ▾ → Desinstalar (remover tudo do computador)**.
 
@@ -52,5 +53,5 @@ VPN key) stay only in `%AppData%\HiddenApp\routes\`; a browser copy using a rout
 open-source wireproxy directly to the VPN server you chose (your VPN provider sees your IP), "Test country" queries
 `www.cloudflare.com/cdn-cgi/trace` only when clicked, and nothing is installed in Windows for it. Diagnostics only sends
 ping (ICMP) packets to the address you pick while measuring. The program changes
-Windows Firewall rules (`HiddenApp - ...`), the `HiddenAppClones` folder and, if enabled, the `HiddenApp`
+Windows Firewall rules (`HiddenApp - ...`), block filters in the Windows Filtering Platform ("HiddenApp" sublayer), the `HiddenAppClones` folder and, if enabled, the `HiddenApp`
 scheduled task — all of which can be undone with **Updates ▾ → Uninstall (remove everything)**.

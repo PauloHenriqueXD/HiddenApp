@@ -45,10 +45,14 @@ internal static class FirewallManager
         {
             var list = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(StateFile)) ?? new();
             foreach (var path in list)
-                if (RuleExists(path)) _blocked.Add(path);
+                if (RuleExists(path) || WfpBlocker.Has(path)) _blocked.Add(path);
         }
         catch { }
         Save();
+        // Bloqueios de versões antigas (só regras do firewall) ganham também o filtro WFP
+        foreach (var path in _blocked)
+            foreach (var target in TargetsFor(path))
+                if (!WfpBlocker.Has(target)) try { WfpBlocker.Block(target); } catch { }
     }
 
     static void Save()
@@ -81,21 +85,34 @@ internal static class FirewallManager
     {
         if (IsBlocked(exePath)) return;
 
+        // Dois bloqueios independentes: regra do Firewall do Windows (netsh) e filtro direto no WFP. O WFP vale mesmo com o
+        // firewall desligado; a regra continua aparecendo no "Firewall do Windows" como antes. Basta um dos dois funcionar.
+        var errors = new List<string>();
+        bool anyOk = false;
         foreach (var target in TargetsFor(exePath))
         {
             string name = RuleName(target);
             // Remove restos antigos com o mesmo nome, se houver
             Netsh($"advfirewall firewall delete rule name=\"{name}\"");
 
+            bool rulesOk = true;
             foreach (var dir in new[] { "out", "in" })
             {
                 var (code, output) = Netsh(
                     $"advfirewall firewall add rule name=\"{name}\" dir={dir} action=block " +
                     $"program=\"{target}\" enable=yes profile=any");
-                if (code != 0)
-                    throw new InvalidOperationException($"Falha ao criar regra de firewall ({dir}) para {target}:\n{output}");
+                if (code != 0) { rulesOk = false; errors.Add($"netsh ({dir}) {target}:\n{output}"); }
             }
+
+            bool wfpOk = true;
+            try { WfpBlocker.Block(target); }
+            catch (Exception ex) { wfpOk = false; errors.Add($"WFP {target}: {ex.Message}"); }
+
+            if (rulesOk || wfpOk) anyOk = true;
+            else if (target.Equals(exePath, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Falha ao bloquear " + target + ":\n" + string.Join("\n", errors));
         }
+        if (!anyOk) throw new InvalidOperationException("Falha ao bloquear:\n" + string.Join("\n", errors));
 
         _blocked.Add(exePath);
         Save();
@@ -105,7 +122,13 @@ internal static class FirewallManager
     {
         exePath = BlockedEntryFor(exePath) ?? exePath;
         foreach (var target in TargetsFor(exePath))
+        {
             Netsh($"advfirewall firewall delete rule name=\"{RuleName(target)}\"");
+            WfpBlocker.Unblock(target);
+        }
+        // Filtros de .exe que sumiram da pasta da cópia (ex.: programa atualizado)
+        if (CloneManager.IsClone(exePath))
+            foreach (var target in WfpBlocker.TargetsUnder(CloneManager.CloneDirOf(exePath))) WfpBlocker.Unblock(target);
         _blocked.Remove(exePath);
         Save();
     }
@@ -130,6 +153,7 @@ internal static class FirewallManager
             p?.WaitForExit(30000);
         }
         catch { }
+        try { WfpBlocker.RemoveAll(); } catch { }
         _blocked.Clear();
         Save();
     }

@@ -8,7 +8,7 @@ e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 ## [Não lançado]
 
 ### Correções
-- **"Diz que está bloqueado, mas a internet continua":** em alguns PCs o Firewall do Windows está desligado, um antivírus (Kaspersky, ESET, Norton, Avast...) usa um firewall próprio no lugar dele ou uma política da empresa ignora regras locais. O Windows aceita criar a regra mesmo assim e o programa aparecia como bloqueado sem estar. Agora, alguns segundos depois de bloquear, o HiddenApp confere se o programa continua conectado e qual é o estado do firewall, explica o que encontrou e, se o Firewall do Windows estiver desligado, oferece ligá-lo na hora.
+- **"Diz que está bloqueado, mas a internet continua":** em PCs com o Firewall do Windows desligado o bloqueio não valia (o Windows aceita criar a regra mesmo assim). Agora o HiddenApp bloqueia também direto na Plataforma de Filtragem do Windows (WFP), o motor que fica por baixo do firewall: o bloqueio vale com o firewall ligado ou desligado e, em geral, também com antivírus de firewall próprio. As regras no Firewall do Windows continuam sendo criadas como antes, e programas que já estavam bloqueados ganham o novo bloqueio sozinhos ao abrir esta versão. Se mesmo assim o programa continuar conectado alguns segundos depois de bloquear, o HiddenApp avisa e explica o que encontrou (firewall, antivírus ou política do Windows).
 
 ## [2.9.0] - 2026-12-09
 

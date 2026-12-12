@@ -116,11 +116,15 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 - **Gerenciar cópias** (`ClonesDialog`, botão na lista de bloqueados): lista `CloneManager.ListAllClones()` de todos os discos.
   Apagar passa por `MainForm.DeleteCloneEntries`: pula as abertas, tira as regras **antes** de apagar a pasta, devolve o
   bloqueio se a exclusão falhar e remove favoritos/teclas de internet que apontavam para dentro da cópia.
-- **"Bloqueado" que não bloqueia:** o `netsh` cria a regra (código 0) mesmo com o Firewall do Windows desligado no perfil da rede atual,
-  com antivírus de firewall próprio (`root/SecurityCenter2 FirewallProduct`) ou com política `AllowLocalFirewallRules=False`.
-  `MainForm.VerifyBlockAsync` roda depois de cada bloqueio (e ao abrir cópia já bloqueada): espera 5 s, procura conexões TCP com IP
-  público dos PIDs do programa e lê o estado por `FirewallHealth.CheckAsync` (PowerShell com saída JSON de nomes de enum, não texto
-  localizado). Avisa uma vez por problema na sessão; com firewall desligado e sem antivírus, oferece `netsh advfirewall set allprofiles state on`.
+- **Dois bloqueios por .exe:** regra do Firewall do Windows (`netsh`) **e** filtro direto no WFP (`WfpBlocker`, `fwpuclnt.dll`).
+  O `netsh` cria a regra (código 0) mesmo com o firewall desligado no perfil da rede atual, e aí nada era bloqueado; o WFP vale com o
+  firewall desligado (só depende do serviço BFE). Filtros persistentes numa subcamada própria (`6f1c3e2a-...`), camadas ALE_AUTH_CONNECT
+  e ALE_AUTH_RECV_ACCEPT (v4/v6), condição APP_ID + "não é loopback"; chave = MD5 de caminho minúsculo + camada (`KeyFor`), então dá para
+  apagar sem o `wfp.json` (lista dos .exe filtrados, em `%AppData%\HiddenApp`). Estruturas x64 (`FWPM_FILTER0` = 200 bytes, offsets
+  explícitos) conferidas com o código do WireGuard para Windows — não mexa sem conferir de novo. `FirewallManager.Load` acrescenta o WFP
+  em bloqueios antigos; `Unblock`/`RemoveAllRules` apagam os dois (e os filtros de .exe que sumiram da pasta da cópia).
+  `MainForm.VerifyBlockAsync` ainda confere 5 s depois se o programa continua com conexão TCP pública; só então lê o estado com
+  `FirewallHealth.CheckAsync` (PowerShell, saída JSON de nomes de enum) e explica (firewall desligado, antivírus, política).
 - **Bloquear uma cópia bloqueia todos os `.exe` da pasta da cópia** (`FirewallManager.TargetsFor`),
   porque muitos apps usam launcher + outro executável. Ao apagar cópias, as regras precisam ser
   removidas **antes** de apagar a pasta (depois não dá para listar os .exe).
@@ -283,7 +287,7 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
 |---|---|
 | Programas bloqueados | `%AppData%\HiddenApp\blocked.json` (conferido contra o firewall ao abrir) |
 | Preferências (tema, aviso da bandeja) | `%AppData%\HiddenApp\settings.json` |
-| Regras de firewall | Nome `HiddenApp - <caminho do exe>`, uma de entrada e uma de saída |
+| Regras de firewall | Nome `HiddenApp - <caminho do exe>`, uma de entrada e uma de saída; filtros WFP persistentes (4 por .exe) na subcamada "HiddenApp", lista em `%AppData%\HiddenApp\wfp.json` |
 | Cópias | `X:\HiddenAppClones\<Programa>_<hash8>[_N]\` (+ `_HiddenApp.json` com nome e argumentos) |
 | Favoritos | `%AppData%\HiddenApp\settings.json` (`Favorites`, teclas em `FavoriteHotkeys`) |
 | Macros | `%AppData%\HiddenApp\macros.json` |

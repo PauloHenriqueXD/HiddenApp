@@ -1459,7 +1459,6 @@ public class MainForm : Form
         _ = VerifyBlockAsync(path, name);
     }
 
-    readonly HashSet<string> _firewallWarned = new();
     bool _verifyingBlock;
 
     /// <summary>
@@ -1472,15 +1471,13 @@ public class MainForm : Form
         _verifyingBlock = true;
         try
         {
-            var healthTask = FirewallHealth.CheckAsync();
             await Task.Delay(5000); // tempo para o programa tentar reconectar
             if (!FirewallManager.IsBlocked(path)) return;
             var pids = WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(path));
             bool connected = await Task.Run(() => Native.GetTcpConnections().Any(c => pids.Contains(c.Pid) && RouteManager.IsPublic(c.Remote)));
-            var report = await healthTask;
-            var fresh = report?.Problems.Where(p => !_firewallWarned.Contains(p)).ToList() ?? new List<string>();
-            if (!connected && fresh.Count == 0) return;
-            foreach (var p in fresh) _firewallWarned.Add(p);
+            // O bloqueio pelo WFP vale com o firewall desligado: só avisa se o programa continua conectado de verdade
+            if (!connected) return;
+            var report = await FirewallHealth.CheckAsync();
 
             var text = new System.Text.StringBuilder();
             text.Append(connected
@@ -1502,7 +1499,6 @@ public class MainForm : Form
                 if (await Task.Run(FirewallHealth.TurnOn))
                 {
                     Native.KillTcpConnections(WindowEnumerator.GetPidsForExes(FirewallManager.TargetsFor(path)));
-                    _firewallWarned.Clear();
                     SetStatus(L.F("Firewall do Windows ligado. Internet bloqueada para {0}.", name));
                 }
                 else Msg.Show(L.T("Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede."),

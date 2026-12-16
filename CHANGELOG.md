@@ -7,6 +7,9 @@ e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+### Melhorias
+- **"Gerenciar cópias" mais fácil de achar:** o botão do cartão "Programas bloqueados" agora tem o nome escrito (antes era só um ícone), e a aba Rotas ganhou o mesmo botão. A janela lista todas as cópias, das abas Internet e Rotas, e tem "Apagar as que sobram".
+
 ### Correções
 - **Cópia com set e arma errados na seleção de personagem (WYD):** abrir uma cópia pelos favoritos, pela bandeja, pela lista de bloqueados ou pelo "Gerenciar cópias" usava os arquivos como estavam quando a cópia foi feita. Se o jogo tinha recebido atualização depois, a cópia continuava com arquivos velhos e mostrava itens trocados. Agora toda cópia é atualizada com os arquivos do original antes de abrir (como já acontecia pelo "Abrir cópia bloqueável").
 

@@ -767,5 +767,6 @@
  "Ligar o Firewall do Windows agora?": "Turn on Windows Firewall now?",
  "Firewall do Windows ligado. Internet bloqueada para {0}.": "Windows Firewall turned on. Internet blocked for {0}.",
  "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "Couldn't turn on Windows Firewall. Turn it on in Windows Security → Firewall & network protection.",
- "Atualizando {0} com os arquivos do original...": "Updating {0} with the original's files..."
+ "Atualizando {0} com os arquivos do original...": "Updating {0} with the original's files...",
+ "Mostra todas as cópias criadas pelo HiddenApp (das abas Internet e Rotas) para abrir, renomear ou apagar. Tem um botão para apagar de uma vez as que só estão sobrando.": "Shows all copies created by HiddenApp (from the Internet and Routes tabs) to open, rename or delete. There's a button to delete all the leftover ones at once."
 }

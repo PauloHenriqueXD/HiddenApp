@@ -767,5 +767,6 @@
  "Ligar o Firewall do Windows agora?": "现在开启 Windows 防火墙吗？",
  "Firewall do Windows ligado. Internet bloqueada para {0}.": "已开启 Windows 防火墙。已阻止 {0} 的网络。",
  "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "无法开启 Windows 防火墙。请在“Windows 安全中心 → 防火墙和网络保护”中开启。",
- "Atualizando {0} com os arquivos do original...": "正在用原程序的文件更新 {0}..."
+ "Atualizando {0} com os arquivos do original...": "正在用原程序的文件更新 {0}...",
+ "Mostra todas as cópias criadas pelo HiddenApp (das abas Internet e Rotas) para abrir, renomear ou apagar. Tem um botão para apagar de uma vez as que só estão sobrando.": "显示 HiddenApp 创建的所有副本（来自“网络”和“线路”页），可以打开、重命名或删除。还有一个按钮可一次删除所有多余的副本。"
 }

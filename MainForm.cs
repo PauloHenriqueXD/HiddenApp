@@ -336,7 +336,7 @@ public class MainForm : Form
 
         var btnUnblockSel = RoundButton.IconButton(Theme.Glyph.Unlock, "Liberar selecionado", ButtonKind.Success);
         var btnUnblockAll = RoundButton.IconButton(Theme.Glyph.SelectAll, "Liberar todos", ButtonKind.Secondary);
-        var btnManageClones = RoundButton.IconButton(Theme.Glyph.Copy, "Gerenciar cópias", ButtonKind.Secondary);
+        var btnManageClones = RoundButton.IconTextButton(Theme.Glyph.Copy, "Gerenciar cópias", ButtonKind.Secondary);
         btnUnblockSel.Click += (_, _) =>
         {
             if (_blockedList.SelectedItem is string path)
@@ -518,6 +518,7 @@ public class MainForm : Form
             "Fazer só um navegador sair por uma VPN (parecer de outro país) sem mexer no resto do PC, e medir o ping e o caminho até o servidor de um jogo.");
         _routes.StatusMessage += SetStatus;
         _routes.OpenBrowserRequested += (exe, route) => OpenClone(exe, route);
+        _routes.ManageClonesRequested += ManageClones;
         _tips.Set(_tabInternet, "Internet", "Bloquear e liberar a internet de programas, cópias bloqueáveis e favoritos.");
         _tips.Set(_tabClicker, "Macro",
             "Macros que clicam e apertam teclas sozinhas numa janela, em loop — na hora ou num horário agendado. Iniciar, parar e capturar ponto têm teclas de atalho.");

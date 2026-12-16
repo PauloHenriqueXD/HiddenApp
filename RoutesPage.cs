@@ -55,6 +55,7 @@ internal class RoutesPage : Panel
     /// <summary>Pede ao MainForm para abrir uma cópia do navegador (exe) saindo pela rota (id).</summary>
     public event Action<string, string>? OpenBrowserRequested;
     public event Action<string>? StatusMessage;
+    public event Action? ManageClonesRequested;
 
     sealed record ProgramItem(string Path, string Name, int Connections, List<Native.TcpConnection> Conns)
     {
@@ -157,7 +158,12 @@ internal class RoutesPage : Panel
         var toolbar = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
         toolbar.Controls.AddRange(new Control[] { btnHelp, btnImport, btnRename, btnRemove });
         var power = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, Theme.S(10)), WrapContents = false };
-        power.Controls.AddRange(new Control[] { _btnPower, _btnTest });
+        var btnClones = RoundButton.IconTextButton(Theme.Glyph.Copy, "Gerenciar cópias", ButtonKind.Secondary);
+        btnClones.Click += (_, _) => ManageClonesRequested?.Invoke();
+        _tips.Set(btnClones, "Gerenciar cópias",
+            "Mostra todas as cópias criadas pelo HiddenApp (das abas Internet e Rotas) para abrir, renomear ou apagar. " +
+            "Tem um botão para apagar de uma vez as que só estão sobrando.");
+        power.Controls.AddRange(new Control[] { _btnPower, _btnTest, btnClones });
 
         var browserRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
         browserRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

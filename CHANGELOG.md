@@ -7,6 +7,8 @@ e o projeto usa [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não lançado]
 
+## [2.9.2] - 2026-12-16
+
 ### Melhorias
 - **"Gerenciar cópias" mais fácil de achar:** o botão do cartão "Programas bloqueados" agora tem o nome escrito (antes era só um ícone), e a aba Rotas ganhou o mesmo botão. A janela lista todas as cópias, das abas Internet e Rotas, e tem "Apagar as que sobram".
 

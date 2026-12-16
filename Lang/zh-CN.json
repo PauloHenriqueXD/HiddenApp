@@ -766,5 +766,6 @@
  "Causas comuns: um antivírus com firewall próprio (Kaspersky, ESET, Norton, Avast, McAfee...) ou o Firewall do Windows desligado em Segurança do Windows → Firewall e proteção de rede.": "常见原因：带有自带防火墙的杀毒软件（卡巴斯基、ESET、诺顿、Avast、迈克菲……），或在“Windows 安全中心 → 防火墙和网络保护”中关闭了 Windows 防火墙。",
  "Ligar o Firewall do Windows agora?": "现在开启 Windows 防火墙吗？",
  "Firewall do Windows ligado. Internet bloqueada para {0}.": "已开启 Windows 防火墙。已阻止 {0} 的网络。",
- "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "无法开启 Windows 防火墙。请在“Windows 安全中心 → 防火墙和网络保护”中开启。"
+ "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "无法开启 Windows 防火墙。请在“Windows 安全中心 → 防火墙和网络保护”中开启。",
+ "Atualizando {0} com os arquivos do original...": "正在用原程序的文件更新 {0}..."
 }

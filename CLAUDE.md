@@ -113,6 +113,10 @@ Não há testes automatizados. Validação é manual (ver "Checklist de teste" a
   (`CloneManager.FindFree`; "em uso" = algum processo rodando de dentro da pasta, `RunningPaths`/`IsInUse`). Só pré-seleciona
   "Nova cópia" se nenhuma servir. Cópias com nome/favoritas são "identidades" com perfil próprio e não entram nessa escolha.
   `NextNumber` usa o menor número livre. `_HiddenApp.json` agora guarda também `Source` (caminho do original).
+- **Cópia desatualizada:** um patch do jogo que troca arquivos (apaga e cria de novo) quebra o hard link: o original fica com o
+  arquivo novo e a cópia com o velho (no WYD: set/arma errados na seleção de personagem). `CreateOrUpdate` refaz o link quando
+  tamanho/data diferem; `MainForm.LaunchProgram` chama `CloneManager.Refresh` (usa `Source` do `_HiddenApp.json`) antes de **toda** abertura
+  de cópia — favoritos, bandeja, bloqueados e `ClonesDialog` —, não só pelo `CloneDialog`. Arquivos que só existem na cópia não são apagados.
 - **Gerenciar cópias** (`ClonesDialog`, botão na lista de bloqueados): lista `CloneManager.ListAllClones()` de todos os discos.
   Apagar passa por `MainForm.DeleteCloneEntries`: pula as abertas, tira as regras **antes** de apagar a pasta, devolve o
   bloqueio se a exclusão falhar e remove favoritos/teclas de internet que apontavam para dentro da cópia.

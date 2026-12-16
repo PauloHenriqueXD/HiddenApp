@@ -766,5 +766,6 @@
  "Causas comuns: um antivírus com firewall próprio (Kaspersky, ESET, Norton, Avast, McAfee...) ou o Firewall do Windows desligado em Segurança do Windows → Firewall e proteção de rede.": "Common causes: an antivirus with its own firewall (Kaspersky, ESET, Norton, Avast, McAfee...) or Windows Firewall turned off in Windows Security → Firewall & network protection.",
  "Ligar o Firewall do Windows agora?": "Turn on Windows Firewall now?",
  "Firewall do Windows ligado. Internet bloqueada para {0}.": "Windows Firewall turned on. Internet blocked for {0}.",
- "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "Couldn't turn on Windows Firewall. Turn it on in Windows Security → Firewall & network protection."
+ "Não foi possível ligar o Firewall do Windows. Ligue em Segurança do Windows → Firewall e proteção de rede.": "Couldn't turn on Windows Firewall. Turn it on in Windows Security → Firewall & network protection.",
+ "Atualizando {0} com os arquivos do original...": "Updating {0} with the original's files..."
 }

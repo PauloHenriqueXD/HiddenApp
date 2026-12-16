@@ -23,7 +23,11 @@ internal static class CloneManager
     const string MetaFileName = "_HiddenApp.json";
     const string DataDirName = "_HiddenAppData";
 
-    public record CloneResult(string CloneExe, int Number, int Linked, int Copied, int Failed);
+    public record CloneResult(string CloneExe, int Number, int Linked, int Copied, int Failed)
+    {
+        /// <summary>Arquivos que mudaram no original e foram refeitos na cópia nesta passada.</summary>
+        public int Relinked { get; init; }
+    }
 
     /// <summary>Uma cópia existente de um programa.</summary>
     public record CloneEntry(string Dir, int Number, string ExePath, string Label, string Args)
@@ -287,7 +291,7 @@ internal static class CloneManager
         string dstDir = CloneDirFor(exePath, number);
         Directory.CreateDirectory(dstDir);
 
-        int linked = 0, copied = 0, failed = 0, done = 0;
+        int linked = 0, copied = 0, failed = 0, done = 0, relinked = 0;
         foreach (var src in EnumerateFiles(srcDir))
         {
             string rel = Path.GetRelativePath(srcDir, src);
@@ -303,6 +307,7 @@ internal static class CloneManager
                     var a = new FileInfo(src); var b = new FileInfo(dst);
                     if (a.Length == b.Length && a.LastWriteTimeUtc == b.LastWriteTimeUtc) { linked++; continue; }
                     File.Delete(dst); // o original foi atualizado: refaz o link
+                    relinked++;
                 }
 
                 if (Native.CreateHardLink(dst, src, IntPtr.Zero)) linked++;
@@ -315,7 +320,23 @@ internal static class CloneManager
         if (!File.Exists(cloneExe))
             throw new InvalidOperationException("Não foi possível criar o executável da cópia.");
 
-        return new CloneResult(cloneExe, number, linked, copied, failed);
+        return new CloneResult(cloneExe, number, linked, copied, failed) { Relinked = relinked };
+    }
+
+    /// <summary>
+    /// Sincroniza uma cópia existente com o programa original antes de abrir (arquivos novos ou atualizados no original
+    /// viram links novos). Usado ao abrir pelos favoritos, bandeja, bloqueados e "Gerenciar cópias", que antes abriam a
+    /// cópia como estava. Cópias antigas sem <c>Source</c> salvo, ou de um original que sumiu, ficam como estão (null).
+    /// </summary>
+    public static CloneResult? Refresh(string cloneExe)
+    {
+        string dir = CloneDirOf(cloneExe);
+        string? source = ReadMeta(dir).Source;
+        if (string.IsNullOrEmpty(source) || !File.Exists(source)) return null;
+        int number = NumberOf(cloneExe);
+        if (!CloneDirFor(source, number).Equals(dir, StringComparison.OrdinalIgnoreCase)) return null;
+        try { return CreateOrUpdate(source, number); }
+        catch { return null; }
     }
 
     /// <summary>

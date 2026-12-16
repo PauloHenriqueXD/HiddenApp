@@ -1562,7 +1562,7 @@ public class MainForm : Form
     }
 
     /// <summary>Abre um programa (sem privilégio de admin). Cópias abrem com os argumentos salvos.</summary>
-    void LaunchProgram(string path)
+    async void LaunchProgram(string path)
     {
         if (!File.Exists(path))
         {
@@ -1572,6 +1572,20 @@ public class MainForm : Form
         string args = CloneManager.IsClone(path) ? CloneManager.ArgsOf(path) : "";
         try
         {
+            if (CloneManager.IsClone(path))
+            {
+                // Atualiza a cópia com os arquivos do original (o jogo pode ter recebido atualização desde a última vez).
+                // Sem isso, a cópia abria com arquivos velhos: no WYD, set e arma apareciam errados na seleção de personagem.
+                SetStatus(L.F("Atualizando {0} com os arquivos do original...", DisplayName(path)));
+                bool wasBlocked = FirewallManager.IsBlocked(path);
+                var res = await Task.Run(() => CloneManager.Refresh(path));
+                if (res != null && wasBlocked && res.Relinked > 0)
+                {
+                    // O programa pode ter ganhado .exe novos: refaz o bloqueio
+                    FirewallManager.Unblock(path);
+                    FirewallManager.Block(path);
+                }
+            }
             CloneManager.Launch(path, args);
             SetStatus($"Abrindo {DisplayName(path)}...");
         }
